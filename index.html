@@ -347,7 +347,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-27.143</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-27.144</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -3153,7 +3153,11 @@ async function syncStepToGraph(row, stepNum, pj, pk){
       return;
     }
   }
-  if(!row.itemIds || !row.itemIds[stepNum]) return;
+  if(!row.itemIds || !row.itemIds[stepNum]){ // build .144: เดิมเงียบไปเฉยๆ ผู้ใช้เห็น "ปิดแล้ว" แต่ไม่ได้บันทึกจริง
+    console.warn('[sync] ไม่พบ item ของ Step นี้ใน BOQ Step Tracking', row.team, 'S'+stepNum, row.itemIds);
+    toastMsg(`⚠️ ไม่ได้บันทึกลง SharePoint — ไม่พบรายการ S${stepNum} ใน BOQ Step Tracking (กด Refresh แล้วลองใหม่ หรือแจ้ง Admin)`);
+    return;
+  }
   const itemId = row.itemIds[stepNum];
   const st = row.steps.find(x=>x.s===stepNum);
   const fields = {};
@@ -3190,6 +3194,14 @@ async function syncStepToGraph(row, stepNum, pj, pk){
   if(Object.keys(fields).length===0) return;
   try{
     await graphFetch(`/sites/${SITE_ID}/lists/${STEP_LIST}/items/${itemId}`, {method:'PATCH', body:JSON.stringify({fields})});
+    // build .144: ปิด Step → อ่านกลับมาเช็คว่า ActualEnd ลง SharePoint จริง
+    if(fields.ActualEnd){
+      try{
+        const chk = await graphFetch(`/sites/${SITE_ID}/lists/${STEP_LIST}/items/${itemId}?$expand=fields($select=ActualEnd,WBSStep)`);
+        if(!chk?.fields?.ActualEnd) toastMsg(`⚠️ ปิด S${stepNum} แล้วแต่ SharePoint ยังไม่มีวันปิด (ActualEnd) — กรุณาลองใหม่`);
+        else toastMsg(`✓ บันทึกการปิด S${stepNum} ลง SharePoint แล้ว`);
+      }catch(_){}
+    }
     // build .113: Step ที่รวมมาจาก Step เก่าหลายรายการ (เช่น Pretender S5+S6 → S3) — อัปเดตรายการรองให้ตรงกัน
     // ชั่วโมง/ประวัติย้ายไปอยู่ที่รายการหลักแล้ว จึงล้างของรายการรองกันนับซ้ำ (ข้อมูลไม่หาย อยู่ในรายการหลัก)
     const _sec = (row._mergedIds && row._mergedIds[stepNum]) || [];
@@ -3197,7 +3209,7 @@ async function syncStepToGraph(row, stepNum, pj, pk){
       const sf = {...fields, ActualHours:0, StepNotes:`(รวมเข้า S${stepNum} แล้ว · build .113)`};
       delete sf.RoleInStep;
       try{ await graphFetch(`/sites/${SITE_ID}/lists/${STEP_LIST}/items/${sid}`, {method:'PATCH', body:JSON.stringify({fields:sf})}); }
-      catch(e2){ console.warn('[.113] sync รายการรองไม่สำเร็จ', sid, e2.message); }
+      catch(e2){ console.warn('[.113] sync รายการรองไม่สำเร็จ', sid, e2.message); toastMsg(`⚠️ บันทึกรายการเก่าที่รวมไว้ใน S${stepNum} ไม่สำเร็จ — Step อาจยังไม่ปิดหลังรีเฟรช (${e2.message.slice(0,80)})`); }
     }
   }catch(e){ console.error('sync failed', e); toastMsg('⚠️ Sync SharePoint ไม่สำเร็จ: '+e.message); }
 }
@@ -5906,6 +5918,7 @@ function saApplyFocus(who, row, st){
 // - วันที่ที่เคยตรงกับแผนเดิมของ Step (เริ่ม/จบ) → เปลี่ยนเป็นวันใหม่
 // - วันที่ที่ตั้งเองไว้ ถ้าหลุดออกนอกช่วงแผนใหม่ → ดึงเข้ามาให้อยู่ในช่วง
 let _saPlanPrev = null;
+function saRefreshMyWork(){ try{ if(document.getElementById('pgMyWork')?.classList.contains('on') && typeof renderMyWork==='function') renderMyWork(); }catch(_){} }
 function saSyncPlan(){
   const ps=document.getElementById('mPlanStart')?.value||'', pe=document.getElementById('mPlanEnd')?.value||'';
   if(!ps || !pe || pe<ps) return;
@@ -5979,7 +5992,7 @@ async function saSaveParts(row, stepNum, parts, pj, origIn){
     for(const o of orig){ if(o.id && !keep.has(o.id)){ try{ await graphFetch(`${base}/${o.id}`, {method:'DELETE'}); ok++; }catch(e){ fail++; console.warn('[SA] delete',e); } } }
   }finally{
     if(st){ st.parts = parts.slice().sort((a,b)=>(a.ps||'').localeCompare(b.ps||'')); _saByStep[stepId]=st.parts; }
-    renderRows();
+    renderRows(); saRefreshMyWork();
   }
   toastMsg(fail ? `⚠️ บันทึกแบ่งงานรายคนไม่สำเร็จ ${fail} รายการ (ดู Console)` : `✓ บันทึกแบ่งงานรายคนแล้ว (${parts.length} คน)`);
 }
@@ -6299,7 +6312,7 @@ async function saveOnly(){
   const stepNum=cur.s;
   const _saParts = saCollectParts(); saFillStepFromParts(_saParts, false);
   applyCommon(row,row.steps.find(x=>x.s===cur.s));
-  closeModal();renderRows();
+  closeModal();renderRows(); saRefreshMyWork();
   // ตอนนี้ sync ได้ทุกแถวแล้ว รวมถึงแถว "⚠ ประมาณการ" (ถ้ายังไม่มี Step จริงใน SharePoint จะถูกสร้างให้อัตโนมัติ
   // ก่อน sync — ดู syncStepToGraph/backfillStepTrackingRow)
   toastMsg(LIVE_MODE? '💾 บันทึกแล้ว · กำลัง sync SharePoint...' : '💾 บันทึกแล้ว · Assign/วันเริ่มจริง อัปเดต');
@@ -6329,7 +6342,7 @@ async function saveClose(){
   const endDay=Math.round((new Date(dv)-T0)/864e5);
   row.closed[cur.s]={end:endDay,over:endDay>st.start+st.dur};
   if(cur.s>=row.inprog)row.inprog=cur.s+1;
-  closeModal();renderRows();
+  closeModal();renderRows(); saRefreshMyWork();
   toastMsg(LIVE_MODE? '✓ ปิด step แล้ว · กำลังบันทึกลง SharePoint...' : '✓ ปิด step แล้ว · บันทึกลง SharePoint');
   const _pj=DATA[cur.pi], _pk=DATA[cur.pi].pkgs[cur.ki];
   await syncStepToGraph(row, stepNum, _pj, _pk);
