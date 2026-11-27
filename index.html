@@ -347,7 +347,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-27.144</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-27.145</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -5956,10 +5956,13 @@ function saFillStepFromParts(parts, closing){
   const wrap=document.getElementById('mCoAssign');
   names.forEach(n=>{ if(n!==who && wrap && !wrap.querySelector(`input[data-name="${CSS.escape(n)}"]`)){ const l=document.createElement('label'); l.style.display='none'; l.innerHTML=`<input type="checkbox" checked data-name="${n}">`; wrap.appendChild(l); } });
   const ms=document.getElementById('mStart'), md=document.getElementById('mDate');
+  // build .145: วันเริ่มจริงของ Step = วันของคนที่เริ่มเร็วที่สุดเสมอ (ช่องว่าง หรือกรอกไว้ช้ากว่า → แทนด้วยวันที่เร็วสุด)
   const starts=parts.map(p=>p.as).filter(Boolean).sort();
-  if(ms && !ms.value && starts.length) ms.value=starts[0];
+  if(ms && starts.length && (!ms.value || starts[0] < ms.value)) ms.value=starts[0];
+  // คนสุดท้ายปิดครบ → วันปิด Step = วันจบของคนที่จบช้าที่สุด
   const allDone = parts.every(p=>p.ae);
-  if(md && !md.value && allDone) md.value=parts.map(p=>p.ae).sort().pop();
+  const lastEnd = allDone ? parts.map(p=>p.ae).sort().pop() : '';
+  if(md && allDone && (!md.value || lastEnd > md.value)) md.value=lastEnd;
 }
 async function saSaveParts(row, stepNum, parts, pj, origIn){
   if(!LIVE_MODE || (!_saEdit && !origIn)) return;
