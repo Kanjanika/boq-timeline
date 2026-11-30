@@ -359,7 +359,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.153</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.154</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -5939,6 +5939,7 @@ function voAdd(stage, v){
       <input type="date" data-k="ad" value="${v.ad||''}" style="min-width:0;padding:3px 5px;font-size:12px">
       <select data-k="result" style="padding:3px 4px;font-size:12px">${VO_RESULTS.map(r=>`<option value="${r}" ${r===v.result?'selected':''}>${r||'— ผล —'}</option>`).join('')}</select>
       <button type="button" title="ลบครั้งนี้" onclick="this.closest('.vo-row').remove()" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-size:13px">✕</button></div>
+    ${(v.id && /ไม่ผ่าน/.test(v.result||'')) ? `<div style="text-align:right;margin-top:2px"><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voRevise('${_voEdit?_voEdit.row.parentTaskId:''}','${stage}',${v.round})" title="สร้างงานแก้ไข (Version Rev.n) ไปหน้า Commit Check">🔁 ส่งแก้ไข (Revise) ไป Commit Check</button></div>`:''}
     <input data-k="note" placeholder="หมายเหตุ เช่น ผู้รับเหมาขอลด 5%, Owner ให้แก้รายการ 3" value="${String(v.note||'').replace(/"/g,'&quot;')}" style="width:100%;margin-top:2px;padding:3px 6px;font-size:11.5px">`;
   wrap.appendChild(d);
 }
@@ -5965,6 +5966,81 @@ async function voSave(){
   document.querySelectorAll('#mVoRows .vo-row').forEach((r,i)=>{ if(list[i]) r.dataset.id=list[i].id; });
   renderRows(); if(document.getElementById('pgVo')?.classList.contains('on')) renderVoSummary();
   toastMsg(fail?`⚠️ บันทึกติดตามผล VO ไม่สำเร็จ ${fail} รายการ (ดู Console)`:`✓ บันทึกติดตามผล VO แล้ว (${list.length} ครั้ง)`);
+}
+// build .154: คนที่ต้องไปเจรจา/อนุมัติ = ผู้ทำงานนั้น (Assignee ใน Work Plan · ถ้าไม่มี ใช้ผู้ทำ/ผู้ร่วมทีมของ Step)
+function voPeople(task){
+  task=String(task);
+  const f=((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).find(it=>String(it.id).split(':')[0]===task)?.fields||{};
+  let names=String(typeof extractWpAssignee==='function'?extractWpAssignee(f)||'':'').split(',').map(x=>x.trim().replace(/^COS_/i,'')).filter(Boolean);
+  names=names.map(n=>{ if(ALL_TEAM_MEMBERS.has(n)) return n; const m=[...ALL_TEAM_MEMBERS].find(x=>x.toLowerCase()===n.toLowerCase()); return m||null; }).filter(Boolean);
+  if(!names.length) DATA.forEach(pj=>pj.pkgs.forEach(pk=>pk.rows.forEach(r=>{ if(r.parentTaskId===task) r.steps.forEach(st=>[st.who,...(st.coAssignees||[])].forEach(n=>{ if(n && ALL_TEAM_MEMBERS.has(n)) names.push(n); })); })));
+  return [...new Set(names)];
+}
+// นัดเจรจา/อนุมัติที่ยังไม่ผ่านไป (วันนัด ≥ วันนี้ หรือยังไม่มีวันคุยจริง) — นับเป็นภาระงาน 1 วันของผู้ทำ
+function voMeetings(){
+  const today=localISO(new Date()), out=[];
+  const wp={}; ((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).forEach(it=>{ wp[String(it.id).split(':')[0]]=it.fields||{}; });
+  Object.entries(_voByTask).forEach(([task,list])=>{
+    const st=voState(list); if(!st || st.done) return;
+    list.forEach(v=>{
+      if(v.stage==='Close') return;
+      const d = v.ad || v.pd; if(!d) return;
+      if(v.ad && v.ad < today) return;            // คุยไปแล้ว
+      if(!v.ad && v.pd < today && v.result) return; // มีผลแล้ว
+      const f=wp[task]||{};
+      out.push({ task, v, date:d, people:voPeople(task), proj:f.Project_x0020_Name||f.Title||'', pkg:f.Package||'', ver:f.Version||'',
+        lbl:`${VO_STAGE[v.stage]} ครั้งที่ ${v.round} · ${(f.Project_x0020_Name||f.Title||'')} ${f.Version||''}`.trim() });
+    });
+  });
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
+function voMeetingsBlock(namesSet){
+  const list=voMeetings().filter(m=>m.people.some(n=>namesSet.has(n)));
+  if(!list.length) return '';
+  const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return `<div class="card" style="margin-bottom:12px;padding:0;overflow:hidden;border-left:4px solid var(--primary)">
+    <div style="padding:8px 12px;font-weight:700;font-size:13px">📨 นัดเจรจา / อนุมัติ VO <span style="font-weight:400;color:var(--text3);font-size:12px">· ${list.length} นัด · นับเป็นงาน 1 วันของผู้ทำ</span></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px">${list.map(m=>`<tr style="border-top:1px solid #f1f5f9;cursor:pointer" onclick="voSumEdit('${m.task}')">
+      <td style="padding:5px 12px;white-space:nowrap;font-weight:600;color:${m.date<localISO(new Date())?'#b91c1c':'var(--primary-dk)'}">${fmt(new Date(m.date+'T00:00:00'))}</td>
+      <td style="padding:5px 8px">${m.v.stage==='Approve'?'✅ อนุมัติ':'🤝 เจรจา'} #${m.v.round}</td>
+      <td style="padding:5px 8px">${esc(m.proj)} · ${esc(m.pkg)} · <b>${esc(m.ver)}</b></td>
+      <td style="padding:5px 8px;color:var(--text3)">${esc(m.people.join(', '))}</td>
+      <td style="padding:5px 8px;color:var(--text2)">${esc(m.v.note||'')}</td></tr>`).join('')}</table></div>`;
+}
+// build .154: ผลไม่ผ่าน/ต้องแก้ไข → สร้างงาน Revise ใหม่ใน Work Plan (ไป Commit Check ให้ PCM กำหนดวัน/คน แล้ว Commit)
+async function voRevise(task, stage, round){
+  task=String(task);
+  const f=((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).find(it=>String(it.id).split(':')[0]===task)?.fields;
+  if(!f){ toastMsg('⚠️ ไม่พบงานนี้ใน Work Plan — กด Refresh แล้วลองใหม่'); return; }
+  const proj=String(f.Project_x0020_Name||f.Title||'').trim(), pkg=String(f.Package||'').trim();
+  const verRaw=String(f.Version||'').trim(), base=verRaw.replace(/\s*rev\.?\s*\d+\s*$/i,'').trim()||verRaw;
+  const sameBase=((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).map(it=>it.fields||{}).filter(x=>String(x.Project_x0020_Name||x.Title||'').trim()===proj && String(x.Package||'').trim()===pkg && String(x.Version||'').trim().toLowerCase().startsWith(base.toLowerCase()));
+  const n=Math.max(0,...sameBase.map(x=>{ const m=String(x.Version||'').match(/rev\.?\s*(\d+)/i); return m?Number(m[1]):0; }))+1;
+  const newVer=`${base} Rev.${n}`;
+  const v=(_voByTask[task]||[]).find(x=>x.stage===stage && x.round===Number(round))||{};
+  const why=`🔁 Revise ${base} — แก้ไขหลัง${VO_STAGE[stage]||''} ครั้งที่ ${round}${v.note?': '+v.note:''}`;
+  if(!confirm(`สร้างงานแก้ไข "${proj} · ${pkg} · ${newVer}" ส่งไปหน้า Commit Check?\n\n${why}\n\nPCM กำหนดวัน/ผู้ทำ แล้วกด Commit ตามปกติ · งานเดิมไม่ถูกแก้ไข`)) return;
+  const teams=parseTeamField(f.Team).map(t=>MEP_SUBTEAMS.includes(t)?'MEP':t);
+  const people=voPeople(task).map(nm=>getUserId(nm)).filter(Boolean);
+  const body={ Title:f.Title||proj, Project_x0020_Name:proj, ProjectType:f.ProjectType||undefined, ProjectSize:f.ProjectSize||undefined,
+    Service_x0020_Type:f.Service_x0020_Type, Package:pkg, Version:newVer, Department:f.Department||undefined,
+    Details_x0020_if_x0020_have:[why, f.Details_x0020_if_x0020_have||''].filter(Boolean).join('\n') };
+  if(teams.length) body.Team=[...new Set(teams)];
+  if(people.length) body.AssigneeId=people;
+  Object.keys(body).forEach(k=>{ if(body[k]===undefined||body[k]===null||body[k]==='') delete body[k]; });
+  if(!LIVE_MODE){ toastMsg('🔁 (โหมดตัวอย่าง) จะสร้าง '+newVer); return; }
+  try{
+    const post=async b=>{ const tk=await getSpToken(); const r=await fetch(`${SP_SITE_URL}/_api/web/lists/getById('${WORKPLAN_LIST}')/items`,{method:'POST',headers:{'Authorization':`Bearer ${tk}`,'Accept':'application/json;odata=nometadata','Content-Type':'application/json;odata=nometadata'},body:JSON.stringify(b)});
+      if(!r.ok){ const t=await r.text(); let m=t; try{ m=JSON.parse(t)?.['odata.error']?.message?.value||t; }catch(_){} throw new Error(m); } return r.json().catch(()=>null); };
+    let created; try{ created=await post(body); }catch(e1){ console.warn('[VO revise] retry ไม่ใส่ Team/Assignee', e1.message); const {Team,AssigneeId,...b2}=body; created=await post(b2); }
+    const newId=created&&(created.Id??created.ID);
+    if(BOOT_CACHE&&BOOT_CACHE.workplanItems&&newId!=null) BOOT_CACHE.workplanItems.push({id:String(newId),fields:{...f,...body,Version:newVer,Status:'',CommitStatus:'',id:String(newId)}});
+    // บันทึกไว้ในหมายเหตุของครั้งนั้น
+    if(v.id && VO_LIST){ const note=[v.note,`ส่ง Revise → ${newVer}`].filter(Boolean).join(' · '); try{ await graphFetch(`/sites/${SITE_ID}/lists/${VO_LIST}/items/${v.id}/fields`,{method:'PATCH',body:JSON.stringify({Note:note})}); v.note=note; }catch(_){} }
+    toastMsg(`🔁 สร้าง ${newVer} แล้ว — ไปที่ Commit Check (กด Refresh) เพื่อกำหนดวัน/ผู้ทำ แล้ว Commit`);
+    if(typeof loadIntakeFromGraph==='function' && typeof renderIntakeTable==='function'){ try{ INTAKE = await loadIntakeFromGraph(); renderIntakeTable(); }catch(_){} }
+    if(document.getElementById('pgVo')?.classList.contains('on')) renderVoSummary();
+  }catch(e){ console.error('[VO revise]',e); toastMsg('❌ สร้างงาน Revise ไม่สำเร็จ: '+String(e.message).slice(0,150)); }
 }
 // build .151: ทำเครื่องหมาย "จบที่ Review" (บันทึกทันที = 1 แถว Stage=Close ใน list) / ยกเลิก
 async function voSetClose(task, on, silent){
@@ -8022,6 +8098,9 @@ function capBusyByPerson(){
     const lbl=`${pj.name} · ${pk.name} · ${row.team} · S${st.s} ${st.name||''}`;
     [...new Set(who)].forEach(n=>{ (out[n]=out[n]||[]).push({a:a.getTime(), b:b.getTime(), overdue, lbl, sEnd:addD(T0,st.start+Math.max(st.dur,1)-1)}); });
   }))));
+  // build .154: นัดเจรจา/อนุมัติ VO = งาน 1 วันของผู้ทำ
+  try{ voMeetings().forEach(m=>{ const a=new Date(m.date+'T00:00:00'); const b=new Date(a.getTime()+DAY);
+    m.people.forEach(n=>{ (out[n]=out[n]||[]).push({a:a.getTime(), b:b.getTime(), overdue:false, lbl:'📨 '+m.lbl, sEnd:a}); }); }); }catch(e){ console.warn('[cap VO]',e); }
   return out;
 }
 function renderCapacity(){
@@ -9525,8 +9604,9 @@ function renderMyWork(){
     });
   });
 
+  const voBlk = (()=>{ try{ return voMeetingsBlock(view.names); }catch(e){ return ''; } })(); // build .154
   if(!tasks.length){
-    body.innerHTML = `<div style="padding:32px 16px;text-align:center;color:var(--text3)">
+    body.innerHTML = voBlk + `<div style="padding:32px 16px;text-align:center;color:var(--text3)">
       ✅ ไม่มีงานที่ถูก Assign ${view.isSelf ? 'ให้คุณ' : 'ในรายชื่อที่เลือก'}${showDone ? '' : ' (ที่ยังค้างอยู่)'}
     </div>`;
     return;
@@ -9616,7 +9696,7 @@ function renderMyWork(){
 
   // build 2026-09-29.78: Timeline (Gantt) งานของฉัน ใต้ตาราง — เรียงตามวันเริ่มแผน
   const ganttHtml = buildMyWorkGantt(tasks, !view.isSelf);
-  body.innerHTML = `<div class="today-wrap">
+  body.innerHTML = voBlk + `<div class="today-wrap">
     <table class="today-tbl">${COLS}${THEAD}<tbody>${rows}</tbody></table>
   </div>${ganttHtml}
   <p style="margin:12px 8px;font-size:11.5px;color:var(--text3)">
