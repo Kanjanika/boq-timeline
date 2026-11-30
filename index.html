@@ -350,7 +350,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.149</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.151</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -663,9 +663,11 @@ tr.pick:hover td{background:var(--bg)}
     <span style="flex:1"></span>
     <input id="voSumQ" placeholder="🔍 ค้นหาโครงการ / VO No." oninput="renderVoSummary()" style="padding:6px 9px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;width:200px">
     <select id="voSumF" onchange="renderVoSummary()" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px">
-      <option value="">ทุกสถานะ</option><option value="review">กำลัง Review (ทีม BOQ)</option><option value="reviewed">Review เสร็จ · ยังไม่ติดตาม</option><option value="nego">กำลังเจรจา</option><option value="appr">รออนุมัติ / ไม่ผ่าน</option><option value="done">อนุมัติแล้ว</option><option value="open">ยังไม่จบทั้งหมด</option>
+      <option value="">ทุกสถานะ</option><option value="review">กำลัง Review (ทีม BOQ)</option><option value="reviewed">Review เสร็จ · รอระบุ</option><option value="nego">กำลังเจรจา</option><option value="appr">รออนุมัติ / ไม่ผ่าน</option><option value="done">อนุมัติแล้ว</option><option value="closed">จบที่ Review</option><option value="open">ยังไม่จบทั้งหมด</option>
     </select>
+    <label style="font-size:12.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="voSumDone" onchange="renderVoSummary()"> แสดงที่จบแล้ว</label>
     <label style="font-size:12.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="voSumAll" onchange="renderVoSummary()"> รวม Reject / Replace</label>
+    <button class="btn btn2" id="voSumBulk" style="display:none" onclick="voSumBulkClose()" title="VO ที่ Review เสร็จแล้วแต่ยังไม่มีเจรจา/อนุมัติ → ทำเครื่องหมายจบที่ Review ทีเดียว"></button>
     <button class="btn btn2" onclick="voSumToggleAll(true)">⊟ หุบทั้งหมด</button>
     <button class="btn btn2" onclick="voSumToggleAll(false)">⊞ ขยายทั้งหมด</button>
     <button class="btn btn2" onclick="window.print()">🖨️ พิมพ์</button>
@@ -5854,9 +5856,10 @@ async function voResolveList(){
   _voResolved = true; if(!VO_LIST) console.warn('[BOQ VO Followup] ไม่พบ list');
   return VO_LIST;
 }
-function voFromItem(it){ const f=it.fields||{}; return { id:String(it.id), task:String(f.ParentTaskID||'').trim(), stage:f.Stage==='Approve'?'Approve':'Negotiate',
+function voFromItem(it){ const f=it.fields||{}; return { id:String(it.id), task:String(f.ParentTaskID||'').trim(), stage:f.Stage==='Approve'?'Approve':f.Stage==='Close'?'Close':'Negotiate',
   round:Number(f.Round)||1, pd:saDay(f.PlanDate), ad:saDay(f.ActualDate), result:String(f.Result||'').trim(), note:f.Note||'' }; }
-function voSort(a){ return a.sort((x,y)=> (x.stage===y.stage?0:x.stage==='Negotiate'?-1:1) || x.round-y.round); }
+const VO_STAGE_ORD={Negotiate:0,Approve:1,Close:2};
+function voSort(a){ return a.sort((x,y)=> (VO_STAGE_ORD[x.stage]-VO_STAGE_ORD[y.stage]) || x.round-y.round); }
 async function voLoad(){
   if(!LIVE_MODE || !(await voResolveList())) return 0;
   let items=[]; try{ items = await graphFetchAllItems(`/sites/${SITE_ID}/lists/${VO_LIST}/items?$expand=fields&$top=500`); }catch(e){ console.warn('[VO] load',e); return 0; }
@@ -5867,6 +5870,9 @@ async function voLoad(){
 // สถานะ VO: ล่าสุดของขั้นอนุมัติ → เจรจา → (ไม่มี) Review
 function voState(list){
   if(!list || !list.length) return null;
+  // build .151: Stage = Close → จบที่ Review (ไม่ต้องเจรจา/อนุมัติ)
+  const cl = list.find(v=>v.stage==='Close');
+  if(cl) return { last:cl, done:true, closed:true, lbl:'☑️ จบที่ Review', first:'', lastDate:cl.ad||cl.pd||'', count:0 };
   const ap = list.filter(v=>v.stage==='Approve'), ng = list.filter(v=>v.stage==='Negotiate');
   const last = (ap.length?ap:ng)[(ap.length?ap:ng).length-1];
   const done = !!(last.stage==='Approve' && /^ผ่าน/.test(last.result));
@@ -5895,13 +5901,18 @@ function voOpen(row, boxId){
   const f=boxId ? null : document.getElementById('mVoField'), box=document.getElementById(boxId||'mVoBox'); if(!box) return;
   if(!isVoRow(row) || !row.parentTaskId){ if(f) f.style.display='none'; _voEdit=null; return; }
   if(f) f.style.display='';
-  const list=(_voByTask[row.parentTaskId]||[]).map(v=>({...v}));
-  _voEdit={ row, orig:list.map(v=>({...v})) };
+  const all=(_voByTask[row.parentTaskId]||[]);
+  const closeRow=all.find(v=>v.stage==='Close');
+  const list=all.filter(v=>v.stage!=='Close').map(v=>({...v}));
+  _voEdit={ row, orig:list.map(v=>({...v})), boxId:boxId||'mVoBox' };
   const warn = !LIVE_MODE ? 'โหมดตัวอย่าง — ยังไม่บันทึก' : (_voResolved && !VO_LIST) ? '⚠️ ยังไม่พบ list "BOQ VO Followup"' : '';
   box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px"><b>VO No.</b> <span style="background:#fff;border:1px solid var(--border);border-radius:5px;padding:2px 8px">${row.version||'— (กรอกที่ช่อง Version ใน Work Plan)'}</span>
       <span style="flex:1;color:#b45309;font-size:11px">${warn}</span>
       <button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voAdd('Negotiate')">＋ เจรจาครั้งถัดไป</button>
       <button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voAdd('Approve')">＋ ส่งอนุมัติ</button></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:5px 8px;border-radius:6px;background:${closeRow?'#dcfce7':'#fff'};border:1px dashed ${closeRow?'#86efac':'var(--border)'};font-size:12px">
+      ${closeRow ? `<span style="flex:1;color:#15803d;font-weight:600">☑️ จบที่ Review — ไม่ต้องเจรจา/อนุมัติ (ซ่อนในหน้าสรุปงาน VO)</span><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voSetClose('${row.parentTaskId}',false)">↩ ยกเลิก</button>`
+        : `<span style="flex:1;color:var(--text3)">VO นี้ทีม BOQ ทำแค่ Review ไม่ต้องเจรจา/อนุมัติ?</span><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voSetClose('${row.parentTaskId}',true)">☑️ จบที่ Review</button>`}</div>
     <div style="display:grid;grid-template-columns:96px 1fr 1fr 118px 22px;gap:4px;font-size:10.5px;color:var(--text3);padding:0 2px"><span>ขั้น</span><span>วันนัด</span><span>วันที่คุยจริง</span><span>ผล</span><span></span></div>
     <div id="mVoRows" style="display:flex;flex-direction:column;gap:4px"></div>
     <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><small id="mVoHint" style="flex:1;color:var(--text3);font-size:11px">${list.length?'':'ยังไม่มีการติดตามผล — ส่วนใหญ่ทีม BOQ จบที่ Review VO (Step ด้านบน)'}</small>
@@ -5926,7 +5937,7 @@ async function voSave(){
   if(!_voEdit) return;
   const row=_voEdit.row, list=[...document.querySelectorAll('#mVoRows .vo-row')].map(r=>{ const g=k=>r.querySelector(`[data-k=${k}]`)?.value||'';
     return { id:r.dataset.id||'', task:String(row.parentTaskId), stage:r.dataset.stage, round:Number(r.dataset.round)||1, pd:g('pd'), ad:g('ad'), result:g('result'), note:g('note').trim() }; });
-  if(!LIVE_MODE){ _voByTask[row.parentTaskId]=voSort(list); renderRows(); toastMsg('📨 บันทึกแล้ว (โหมดตัวอย่าง)'); return; }
+  if(!LIVE_MODE){ _voByTask[row.parentTaskId]=voSort([...list, ...(_voByTask[row.parentTaskId]||[]).filter(v=>v.stage==='Close')]); renderRows(); toastMsg('📨 บันทึกแล้ว (โหมดตัวอย่าง)'); return; }
   if(!(await voResolveList())){ toastMsg('⚠️ ยังไม่พบ list "BOQ VO Followup" ใน SharePoint'); return; }
   const base=`/sites/${SITE_ID}/lists/${VO_LIST}/items`; let fail=0;
   const pjName = row.projName || (DATA[cur?.pi]||{}).name || '';
@@ -5940,10 +5951,41 @@ async function voSave(){
   }
   const keep=new Set(list.map(v=>v.id).filter(Boolean));
   for(const o of _voEdit.orig){ if(o.id && !keep.has(o.id)){ try{ await graphFetch(`${base}/${o.id}`,{method:'DELETE'}); }catch(e){ fail++; } } }
-  _voByTask[row.parentTaskId]=voSort(list); _voEdit.orig=list.map(v=>({...v}));
+  const _cl=(_voByTask[row.parentTaskId]||[]).filter(v=>v.stage==='Close');
+  _voByTask[row.parentTaskId]=voSort([...list, ..._cl]); _voEdit.orig=list.map(v=>({...v}));
   document.querySelectorAll('#mVoRows .vo-row').forEach((r,i)=>{ if(list[i]) r.dataset.id=list[i].id; });
   renderRows(); if(document.getElementById('pgVo')?.classList.contains('on')) renderVoSummary();
   toastMsg(fail?`⚠️ บันทึกติดตามผล VO ไม่สำเร็จ ${fail} รายการ (ดู Console)`:`✓ บันทึกติดตามผล VO แล้ว (${list.length} ครั้ง)`);
+}
+// build .151: ทำเครื่องหมาย "จบที่ Review" (บันทึกทันที = 1 แถว Stage=Close ใน list) / ยกเลิก
+async function voSetClose(task, on, silent){
+  task=String(task); const list=_voByTask[task]||[]; const cl=list.find(v=>v.stage==='Close');
+  try{
+    if(on && !cl){
+      const v={id:'',task,stage:'Close',round:1,pd:'',ad:localISO(new Date()),result:'จบที่ Review',note:''};
+      if(LIVE_MODE){ if(!(await voResolveList())) throw new Error('ไม่พบ list BOQ VO Followup');
+        const wpf=((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).find(it=>String(it.id).split(':')[0]===task)?.fields||{};
+        const r=await graphFetch(`/sites/${SITE_ID}/lists/${VO_LIST}/items`,{method:'POST',body:JSON.stringify({fields:{Title:`${wpf.Project_x0020_Name||wpf.Title||''} · ${wpf.Version||''} · จบที่ Review`,ParentTaskID:task,Stage:'Close',Round:1,ActualDate:v.ad,Result:v.result}})});
+        if(r&&r.id) v.id=String(r.id); }
+      _voByTask[task]=voSort([...list, v]);
+    } else if(!on && cl){
+      if(LIVE_MODE && cl.id) await graphFetch(`/sites/${SITE_ID}/lists/${VO_LIST}/items/${cl.id}`,{method:'DELETE'});
+      _voByTask[task]=list.filter(v=>v!==cl);
+    }
+  }catch(e){ console.warn('[VO close]',e); toastMsg('⚠️ บันทึกไม่สำเร็จ: '+e.message); return false; }
+  if(!silent){
+    toastMsg(on?'☑️ จบที่ Review แล้ว — ซ่อนจากหน้าสรุปงาน VO':'↩ ยกเลิก "จบที่ Review" แล้ว');
+    if(_voEdit && String(_voEdit.row.parentTaskId)===task) voOpen(_voEdit.row, _voEdit.boxId==='mVoBox'?undefined:_voEdit.boxId);
+    renderRows(); if(document.getElementById('pgVo')?.classList.contains('on')) renderVoSummary();
+  }
+  return true;
+}
+async function voSumBulkClose(){
+  const xs=voSumData().filter(x=>x.phase==='reviewed');
+  if(!xs.length) return;
+  if(!confirm(`ทำเครื่องหมาย "จบที่ Review" ให้ ${xs.length} รายการที่ Review เสร็จแล้วและยังไม่มีเจรจา/อนุมัติ?\n(ยกเลิกทีละรายการได้ภายหลัง)`)) return;
+  let ok=0; for(const x of xs){ if(await voSetClose(x.id,true,true)) ok++; }
+  toastMsg(`☑️ จบที่ Review ${ok} รายการ`); renderRows(); renderVoSummary();
 }
 /* ============ build .148 · หน้า "📨 สรุปงาน VO" รายโครงการ ============
    แหล่งข้อมูล: Work Plan (งานที่ Service ขึ้นต้น VO) + Step ในหน้า Timeline (ความคืบหน้า Review) + list BOQ VO Followup */
@@ -5966,7 +6008,7 @@ function voSumData(){
     let tot=0, cl=0, curStep=''; rows.forEach(r=>{ r.steps.forEach(st=>{ tot++; if(r.closed[st.s]) cl++; else if(!curStep) curStep=`S${st.s} ${st.name||''}`; }); });
     const reviewDone = DONE.test(status) || (tot>0 && cl===tot);
     const fu=_voByTask[id]||[], vs=voState(fu);
-    let phase = OUT.test(status) ? 'out' : (/^on hold$/i.test(status) && !vs) ? 'hold' : !reviewDone ? 'review' : !vs ? 'reviewed' : vs.done ? 'done' : vs.last.stage==='Approve' ? 'appr' : 'nego';
+    let phase = OUT.test(status) ? 'out' : (vs && vs.closed) ? 'closed' : (/^on hold$/i.test(status) && !vs) ? 'hold' : !reviewDone ? 'review' : !vs ? 'reviewed' : vs.done ? 'done' : vs.last.stage==='Approve' ? 'appr' : 'nego';
     const due=f.Due_x0020_Date||f.DueDate||'';
     const who=(typeof extractWpAssignee==='function') ? [].concat(extractWpAssignee(f)||[]).join(', ') : '';
     const ng=fu.filter(v=>v.stage==='Negotiate'), ap=fu.filter(v=>v.stage==='Approve');
@@ -5977,19 +6019,22 @@ function voSumData(){
     return { id, team, proj:String(f.Project_x0020_Name||f.Title||'—').trim(), pkg:f.Package||'—', svc, ver:f.Version||'', status, due, who, tot, cl, curStep, reviewDone, fu, vs, ng, ap, phase, lastDate, days };
   }).filter(Boolean);
 }
-const VO_PHASE = { review:['🔵 กำลัง Review','#1d4ed8','#dbeafe'], reviewed:['☑️ Review เสร็จ','#0f766e','#ccfbf1'], nego:['🤝 กำลังเจรจา','#0891b2','#cffafe'], appr:['⏳ รออนุมัติ','#b45309','#fef3c7'], hold:['⏸ On Hold','#64748b','#e2e8f0'], done:['✅ อนุมัติแล้ว','#15803d','#dcfce7'], out:['⛔ Reject/Replace','#64748b','#f1f5f9'] };
+const VO_PHASE = { review:['🔵 กำลัง Review','#1d4ed8','#dbeafe'], reviewed:['❔ Review เสร็จ · รอระบุ','#0f766e','#ccfbf1'], closed:['☑️ จบที่ Review','#475569','#e2e8f0'], nego:['🤝 กำลังเจรจา','#0891b2','#cffafe'], appr:['⏳ รออนุมัติ','#b45309','#fef3c7'], hold:['⏸ On Hold','#64748b','#e2e8f0'], done:['✅ อนุมัติแล้ว','#15803d','#dcfce7'], out:['⛔ Reject/Replace','#64748b','#f1f5f9'] };
 function renderVoSummary(){
   const body=document.getElementById('voSumBody'); if(!body) return;
   const q=(document.getElementById('voSumQ')?.value||'').toLowerCase().trim(), fl=document.getElementById('voSumF')?.value||'', all=document.getElementById('voSumAll')?.checked;
   const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const fd=v=>{ if(!v) return '—'; const d=new Date(v.length===10?v+'T00:00:00':v); return isNaN(d)?'—':fmt(d); };
   let list=voSumData();
-  const base=list.filter(x=>all || x.phase!=='out');
-  list=base.filter(x=> (!q || (x.proj+' '+x.ver+' '+x.pkg).toLowerCase().includes(q)) && (!fl || (fl==='open' ? !['done','out'].includes(x.phase) : x.phase===fl)));
-  const c=k=>base.filter(x=>x.phase===k).length;
+  const showDone=document.getElementById('voSumDone')?.checked;
+  const base=list.filter(x=>(all || x.phase!=='out') && (showDone || fl==='done' || fl==='closed' || (x.phase!=='done' && x.phase!=='closed')));
+  const ng0=list.filter(x=>all || x.phase!=='out');
+  list=base.filter(x=> (!q || (x.proj+' '+x.ver+' '+x.pkg).toLowerCase().includes(q)) && (!fl || (fl==='open' ? !['done','out','closed'].includes(x.phase) : x.phase===fl)));
+  const c=k=>ng0.filter(x=>x.phase===k).length;
   const kpi=(n,l,col)=>`<div class="kpi"><div class="v" style="color:${col}">${n}</div><div class="l">${l}</div></div>`;
-  document.getElementById('voSumKpis').innerHTML = kpi(base.length,'งาน VO ทั้งหมด','var(--text1)')+kpi(c('review'),'กำลัง Review (ทีม BOQ)','#1d4ed8')+kpi(c('reviewed'),'Review เสร็จ · ยังไม่ติดตาม','#0f766e')+kpi(c('nego'),'กำลังเจรจา','#0891b2')+kpi(c('appr'),'รออนุมัติ / ไม่ผ่าน','#b45309')+kpi(c('done'),'อนุมัติแล้ว','#15803d');
-  const lbl=document.getElementById('voSumLabel'); if(lbl) lbl.textContent=`${list.length} / ${base.length} งาน`;
+  document.getElementById('voSumKpis').innerHTML = kpi(ng0.length,'งาน VO ทั้งหมด','var(--text1)')+kpi(c('review'),'กำลัง Review (ทีม BOQ)','#1d4ed8')+kpi(c('reviewed'),'Review เสร็จ · รอระบุว่าต้องเจรจาไหม','#0f766e')+kpi(c('nego'),'กำลังเจรจา','#0891b2')+kpi(c('appr'),'รออนุมัติ / ไม่ผ่าน','#b45309')+kpi(c('done')+c('closed'),`จบแล้ว (อนุมัติ ${c('done')} · จบที่ Review ${c('closed')})`,'#15803d');
+  const lbl=document.getElementById('voSumLabel'); if(lbl) lbl.textContent=`แสดง ${list.length} / ${ng0.length} งาน${showDone?'':' · ซ่อนที่จบแล้ว'}`;
+  const bb=document.getElementById('voSumBulk'); if(bb){ const n=c('reviewed'); bb.style.display=n?'':'none'; bb.textContent=`☑️ จบที่ Review ทั้งหมด (${n})`; }
   if(!list.length){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">ไม่มีงาน VO ตามตัวกรอง</div>'; return; }
   const byProj={}; list.forEach(x=>(byProj[x.proj]=byProj[x.proj]||[]).push(x));
   const verKey=v=>{ const m=String(v).match(/(\d+)/); return m?Number(m[1]):9999; };
@@ -6008,7 +6053,7 @@ function renderVoSummary(){
       const apTxt = x.ap.length ? `${x.ap.length} ครั้ง · ${esc(x.ap[x.ap.length-1].result||'รอผล')}` : '—';
       const note = x.vs ? esc(x.vs.last.note||'') : '';
       return `<tr style="border-top:1px solid var(--border)">
-        <td style="padding:6px 8px;font-weight:700"><a href="#" onclick="openWpDetail('${x.id}');return false" style="color:var(--primary);text-decoration:none" title="ดูรายละเอียด / แก้ไขในหน้า Work Plan">${esc(x.ver||'—')} 📄</a></td>
+        <td style="padding:6px 8px 6px 34px;font-weight:700;white-space:nowrap"><a href="#" onclick="openWpDetail('${x.id}');return false" style="color:var(--primary);text-decoration:none" title="ดูรายละเอียด / แก้ไขในหน้า Work Plan">${esc(x.ver||'—')} 📄</a></td>
         <td style="padding:6px 8px">${esc(x.pkg)}<div style="font-size:10.5px;color:var(--text3)">${esc(x.svc)}</div></td>
         <td style="padding:6px 8px;font-size:11.5px">${esc(x.who||'—')}</td>
         <td style="padding:6px 8px;white-space:nowrap">${fd(x.due)}</td>
@@ -6019,13 +6064,15 @@ function renderVoSummary(){
         <td style="padding:6px 8px;white-space:nowrap;font-size:11.5px">${fd(x.lastDate)}${x.days!=null?`<div style="color:${x.days>14?'#b91c1c':'var(--text3)'};font-size:10.5px">ค้าง ${x.days} วัน</div>`:''}</td>
         <td style="padding:6px 8px;font-size:11.5px;color:var(--text2)">${note||'—'}</td>
         <td style="padding:6px 8px;white-space:nowrap"><button class="btn btn2" style="font-size:11px;padding:3px 8px" onclick="openWpDetail('${x.id}')" title="รายละเอียดงาน (เหมือนหน้า Timeline)">📄</button>
+          ${x.phase==='reviewed'?`<button class="btn btn2" style="font-size:11px;padding:3px 8px" onclick="voSetClose('${x.id}',true)" title="ไม่ต้องเจรจา/อนุมัติ — ซ่อนจากหน้านี้">☑️ จบที่ Review</button>`:''}
+          ${x.phase==='closed'?`<button class="btn btn2" style="font-size:11px;padding:3px 8px" onclick="voSetClose('${x.id}',false)" title="ยกเลิกจบที่ Review">↩</button>`:''}
           <button class="btn btn2" style="font-size:11px;padding:3px 8px" onclick="voSumEdit('${x.id}')" title="บันทึกเจรจา / อนุมัติ">📨 ติดตามผล</button></td></tr>`; };
-    const rows = teamKeys.map(t=>`<tr><td colspan="11" style="background:var(--primary-lt);color:var(--primary-dk);font-weight:700;font-size:12px;padding:5px 10px;border-top:1px solid #99f6e4">👥 ${esc(t)} · ${byTeam[t].length} รายการ</td></tr>`+byTeam[t].map(rowHtml).join('')).join('');
+    const rows = teamKeys.map(t=>`<tr><td colspan="11" style="background:var(--primary-lt);color:var(--primary-dk);font-weight:700;font-size:12px;padding:5px 10px 5px 14px;border-top:1px solid #99f6e4">👥 ${esc(t)} · ${byTeam[t].length} รายการ</td></tr>`+byTeam[t].map(rowHtml).join('')).join('');
     return `<div class="card" style="margin-bottom:12px;padding:0;overflow:hidden">
       <div style="display:flex;align-items:center;gap:6px;padding:9px 14px;background:var(--primary);color:#fff;cursor:pointer" onclick="voSumToggle('${esc(proj).replace(/'/g,"\\'")}')">
         <span>${closed?'▶':'▼'}</span><b>🏗️ ${esc(proj)}</b><span style="font-size:12px;opacity:.85">· ${xs.length} VO</span>${teamChips}<span style="flex:1"></span><span style="background:#fff;border-radius:10px;padding:1px 4px">${chips}</span></div>
       ${closed?'':`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
-        <thead><tr style="text-align:left;color:var(--text3);font-size:11px;background:var(--bg)"><th style="padding:5px 8px">VO No.</th><th style="padding:5px 8px">Package / Service</th><th style="padding:5px 8px">ผู้ทำ</th><th style="padding:5px 8px">Due (Post)</th><th style="padding:5px 8px">Review (ทีม BOQ)</th><th style="padding:5px 8px">เจรจา</th><th style="padding:5px 8px">อนุมัติ</th><th style="padding:5px 8px">สถานะ</th><th style="padding:5px 8px">วันล่าสุด</th><th style="padding:5px 8px">หมายเหตุล่าสุด</th><th></th></tr></thead>
+        <thead><tr style="text-align:left;color:var(--text3);font-size:11px;background:var(--bg)"><th style="padding:5px 8px 5px 34px">VO No.</th><th style="padding:5px 8px">Package / Service</th><th style="padding:5px 8px">ผู้ทำ</th><th style="padding:5px 8px">Due (Post)</th><th style="padding:5px 8px">Review (ทีม BOQ)</th><th style="padding:5px 8px">เจรจา</th><th style="padding:5px 8px">อนุมัติ</th><th style="padding:5px 8px">สถานะ</th><th style="padding:5px 8px">วันล่าสุด</th><th style="padding:5px 8px">หมายเหตุล่าสุด</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`}</div>`;
   }).join('') + `<p style="font-size:11px;color:var(--text3);margin:6px 2px">Review = Step ของทีม BOQ (นับภาระงาน/ความล่าช้า) · เจรจา/อนุมัติ = ติดตามผลกับผู้รับเหมา/Owner (ไม่นับ) — บันทึกได้ในหน้าต่างจัดการ Step ของงาน VO · "ค้าง" นับจากวันติดตามผลครั้งแรก</p>`;
 }
