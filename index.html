@@ -350,7 +350,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.147</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-11-30.148</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -361,6 +361,7 @@ tr.pick:hover td{background:var(--bg)}
     <div class="tab" data-p="pgWorkPlan" id="tabWorkPlan" style="display:none">📝 Work Plan</div>
     <div class="tab" data-p="pgPostView" id="tabPostView" style="display:none">📬 ภาพรวมงาน (Team Post)</div>
     <div class="tab" data-p="pgCapacity" id="tabCapacity" style="display:none">🗓️ ทีมรับงานได้อีกทีเมื่อไร</div>
+    <div class="tab" data-p="pgVo" id="tabVo">📨 สรุปงาน VO</div>
   </div>
   <div class="right">
     <button class="btn btn2" id="loginBtn" style="display:none" onclick="doLogin()">🔐 เข้าสู่ระบบ SharePoint</button>
@@ -655,6 +656,24 @@ tr.pick:hover td{background:var(--bg)}
 </div>
 
 <!-- ============ PAGE · ทีมรับงานได้อีกทีเมื่อไร (build .119) — ดูได้อย่างเดียว ============ -->
+<div class="page" id="pgVo">
+  <div class="tools" style="flex-wrap:wrap;row-gap:8px;align-items:center">
+    <span style="font-weight:700;font-size:14px">📨 สรุปงาน VO รายโครงการ</span>
+    <span id="voSumLabel" style="font-size:12px;color:var(--text3);margin-left:6px"></span>
+    <span style="flex:1"></span>
+    <input id="voSumQ" placeholder="🔍 ค้นหาโครงการ / VO No." oninput="renderVoSummary()" style="padding:6px 9px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;width:200px">
+    <select id="voSumF" onchange="renderVoSummary()" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px">
+      <option value="">ทุกสถานะ</option><option value="review">กำลัง Review (ทีม BOQ)</option><option value="reviewed">Review เสร็จ · ยังไม่ติดตาม</option><option value="nego">กำลังเจรจา</option><option value="appr">รออนุมัติ / ไม่ผ่าน</option><option value="done">อนุมัติแล้ว</option><option value="open">ยังไม่จบทั้งหมด</option>
+    </select>
+    <label style="font-size:12.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="voSumAll" onchange="renderVoSummary()"> รวม Reject / Replace</label>
+    <button class="btn btn2" onclick="voSumToggleAll(true)">⊟ หุบทั้งหมด</button>
+    <button class="btn btn2" onclick="voSumToggleAll(false)">⊞ ขยายทั้งหมด</button>
+    <button class="btn btn2" onclick="window.print()">🖨️ พิมพ์</button>
+  </div>
+  <div class="kpis" id="voSumKpis"></div>
+  <div id="voSumBody"></div>
+</div>
+
 <div class="page" id="pgCapacity">
   <div class="tools" style="flex-wrap:wrap;row-gap:8px;align-items:center">
     <span style="font-weight:700;font-size:14px">🗓️ ทีมรับงานได้อีกทีเมื่อไร</span>
@@ -5926,6 +5945,83 @@ async function voSave(){
   renderRows();
   toastMsg(fail?`⚠️ บันทึกติดตามผล VO ไม่สำเร็จ ${fail} รายการ (ดู Console)`:`✓ บันทึกติดตามผล VO แล้ว (${list.length} ครั้ง)`);
 }
+/* ============ build .148 · หน้า "📨 สรุปงาน VO" รายโครงการ ============
+   แหล่งข้อมูล: Work Plan (งานที่ Service ขึ้นต้น VO) + Step ในหน้า Timeline (ความคืบหน้า Review) + list BOQ VO Followup */
+let _voSumCollapsed = new Set();
+async function loadVoSummary(){
+  const body=document.getElementById('voSumBody'); if(!body) return;
+  if(!graphAccount){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">🔐 กรุณาเข้าสู่ระบบ SharePoint ก่อน</div>'; return; }
+  if(!BOOT_CACHE || !BOOT_CACHE.workplanItems){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">⏳ กำลังโหลดข้อมูล...</div>'; return; }
+  if(LIVE_MODE && !_voResolved) await voLoad();
+  renderVoSummary();
+}
+function voSumData(){
+  const DONE=/^(done|completed|complete|เสร็จ)$/i, OUT=/^(reject|replace)$/i;
+  const rowById={}; DATA.forEach(pj=>pj.pkgs.forEach(pk=>pk.rows.forEach(r=>{ if(r.parentTaskId) (rowById[r.parentTaskId]=rowById[r.parentTaskId]||[]).push(r); })));
+  return ((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).map(it=>{
+    const f=it.fields||{}, id=String(it.id).split(':')[0];
+    const svc=String(f.Service_x0020_Type||f.ServiceType||'').trim(); if(!/^vo/i.test(svc)) return null;
+    const status=String(f.Status||'').trim();
+    const rows=rowById[id]||[];
+    let tot=0, cl=0, curStep=''; rows.forEach(r=>{ r.steps.forEach(st=>{ tot++; if(r.closed[st.s]) cl++; else if(!curStep) curStep=`S${st.s} ${st.name||''}`; }); });
+    const reviewDone = DONE.test(status) || (tot>0 && cl===tot);
+    const fu=_voByTask[id]||[], vs=voState(fu);
+    let phase = OUT.test(status) ? 'out' : (/^on hold$/i.test(status) && !vs) ? 'hold' : !reviewDone ? 'review' : !vs ? 'reviewed' : vs.done ? 'done' : vs.last.stage==='Approve' ? 'appr' : 'nego';
+    const due=f.Due_x0020_Date||f.DueDate||'';
+    const who=(typeof extractWpAssignee==='function') ? [].concat(extractWpAssignee(f)||[]).join(', ') : '';
+    const ng=fu.filter(v=>v.stage==='Negotiate'), ap=fu.filter(v=>v.stage==='Approve');
+    const lastDate = vs ? vs.lastDate : '';
+    const days = vs && !vs.done && vs.first ? Math.max(0,Math.round((new Date(localISO(new Date()))-new Date(vs.first))/864e5)) : null;
+    return { id, proj:String(f.Project_x0020_Name||f.Title||'—').trim(), pkg:f.Package||'—', svc, ver:f.Version||'', status, due, who, tot, cl, curStep, reviewDone, fu, vs, ng, ap, phase, lastDate, days };
+  }).filter(Boolean);
+}
+const VO_PHASE = { review:['🔵 กำลัง Review','#1d4ed8','#dbeafe'], reviewed:['☑️ Review เสร็จ','#0f766e','#ccfbf1'], nego:['🤝 กำลังเจรจา','#0891b2','#cffafe'], appr:['⏳ รออนุมัติ','#b45309','#fef3c7'], hold:['⏸ On Hold','#64748b','#e2e8f0'], done:['✅ อนุมัติแล้ว','#15803d','#dcfce7'], out:['⛔ Reject/Replace','#64748b','#f1f5f9'] };
+function renderVoSummary(){
+  const body=document.getElementById('voSumBody'); if(!body) return;
+  const q=(document.getElementById('voSumQ')?.value||'').toLowerCase().trim(), fl=document.getElementById('voSumF')?.value||'', all=document.getElementById('voSumAll')?.checked;
+  const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const fd=v=>{ if(!v) return '—'; const d=new Date(v.length===10?v+'T00:00:00':v); return isNaN(d)?'—':fmt(d); };
+  let list=voSumData();
+  const base=list.filter(x=>all || x.phase!=='out');
+  list=base.filter(x=> (!q || (x.proj+' '+x.ver+' '+x.pkg).toLowerCase().includes(q)) && (!fl || (fl==='open' ? !['done','out'].includes(x.phase) : x.phase===fl)));
+  const c=k=>base.filter(x=>x.phase===k).length;
+  const kpi=(n,l,col)=>`<div class="kpi"><div class="v" style="color:${col}">${n}</div><div class="l">${l}</div></div>`;
+  document.getElementById('voSumKpis').innerHTML = kpi(base.length,'งาน VO ทั้งหมด','var(--text1)')+kpi(c('review'),'กำลัง Review (ทีม BOQ)','#1d4ed8')+kpi(c('reviewed'),'Review เสร็จ · ยังไม่ติดตาม','#0f766e')+kpi(c('nego'),'กำลังเจรจา','#0891b2')+kpi(c('appr'),'รออนุมัติ / ไม่ผ่าน','#b45309')+kpi(c('done'),'อนุมัติแล้ว','#15803d');
+  const lbl=document.getElementById('voSumLabel'); if(lbl) lbl.textContent=`${list.length} / ${base.length} งาน`;
+  if(!list.length){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">ไม่มีงาน VO ตามตัวกรอง</div>'; return; }
+  const byProj={}; list.forEach(x=>(byProj[x.proj]=byProj[x.proj]||[]).push(x));
+  const verKey=v=>{ const m=String(v).match(/(\d+)/); return m?Number(m[1]):9999; };
+  body.innerHTML = Object.entries(byProj).sort((a,b)=>a[0].localeCompare(b[0])).map(([proj,xs])=>{
+    xs.sort((a,b)=>verKey(a.ver)-verKey(b.ver) || a.ver.localeCompare(b.ver));
+    const cnt=k=>xs.filter(x=>x.phase===k).length;
+    const closed=_voSumCollapsed.has(proj);
+    const chips=Object.keys(VO_PHASE).filter(k=>cnt(k)).map(k=>`<span style="font-size:11px;background:${VO_PHASE[k][2]};color:${VO_PHASE[k][1]};border-radius:8px;padding:1px 7px;margin-left:4px">${VO_PHASE[k][0]} ${cnt(k)}</span>`).join('');
+    const rows=xs.map(x=>{ const ph=VO_PHASE[x.phase];
+      const rev = x.reviewDone ? `<span style="color:#15803d">✓ เสร็จ</span>` : x.tot ? `${x.cl}/${x.tot} · ${esc(x.curStep)}` : esc(x.status||'—');
+      const ngTxt = x.ng.length ? `${x.ng.length} ครั้ง · ${esc(x.ng[x.ng.length-1].result||'รอผล')}` : '—';
+      const apTxt = x.ap.length ? `${x.ap.length} ครั้ง · ${esc(x.ap[x.ap.length-1].result||'รอผล')}` : '—';
+      const note = x.vs ? esc(x.vs.last.note||'') : '';
+      return `<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="openWpDetail('${x.id}')" title="คลิกเพื่อดูรายละเอียดงาน">
+        <td style="padding:6px 8px;font-weight:700">${esc(x.ver||'—')}</td>
+        <td style="padding:6px 8px">${esc(x.pkg)}<div style="font-size:10.5px;color:var(--text3)">${esc(x.svc)}</div></td>
+        <td style="padding:6px 8px;font-size:11.5px">${esc(x.who||'—')}</td>
+        <td style="padding:6px 8px;white-space:nowrap">${fd(x.due)}</td>
+        <td style="padding:6px 8px;font-size:11.5px">${rev}</td>
+        <td style="padding:6px 8px;font-size:11.5px">${ngTxt}</td>
+        <td style="padding:6px 8px;font-size:11.5px">${apTxt}</td>
+        <td style="padding:6px 8px"><span style="font-size:11px;font-weight:700;background:${ph[2]};color:${ph[1]};border-radius:8px;padding:2px 8px;white-space:nowrap">${(x.phase==='nego'||x.phase==='appr')&&x.vs ? (x.phase==='nego'?'🤝 ':'⏳ ')+esc(x.vs.lbl) : ph[0]}</span></td>
+        <td style="padding:6px 8px;white-space:nowrap;font-size:11.5px">${fd(x.lastDate)}${x.days!=null?`<div style="color:${x.days>14?'#b91c1c':'var(--text3)'};font-size:10.5px">ค้าง ${x.days} วัน</div>`:''}</td>
+        <td style="padding:6px 8px;font-size:11.5px;color:var(--text2)">${note||'—'}</td></tr>`; }).join('');
+    return `<div class="card" style="margin-bottom:12px;padding:0;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:6px;padding:9px 14px;background:#1e3a5f;color:#fff;cursor:pointer" onclick="voSumToggle('${esc(proj).replace(/'/g,"\\'")}')">
+        <span>${closed?'▶':'▼'}</span><b>🏗️ ${esc(proj)}</b><span style="font-size:12px;opacity:.85">· ${xs.length} VO</span><span style="flex:1"></span><span style="background:#fff;border-radius:10px;padding:1px 4px">${chips}</span></div>
+      ${closed?'':`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+        <thead><tr style="text-align:left;color:var(--text3);font-size:11px;background:var(--bg)"><th style="padding:5px 8px">VO No.</th><th style="padding:5px 8px">Package / Service</th><th style="padding:5px 8px">ผู้ทำ</th><th style="padding:5px 8px">Due (Post)</th><th style="padding:5px 8px">Review (ทีม BOQ)</th><th style="padding:5px 8px">เจรจา</th><th style="padding:5px 8px">อนุมัติ</th><th style="padding:5px 8px">สถานะ</th><th style="padding:5px 8px">วันล่าสุด</th><th style="padding:5px 8px">หมายเหตุล่าสุด</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`}</div>`;
+  }).join('') + `<p style="font-size:11px;color:var(--text3);margin:6px 2px">Review = Step ของทีม BOQ (นับภาระงาน/ความล่าช้า) · เจรจา/อนุมัติ = ติดตามผลกับผู้รับเหมา/Owner (ไม่นับ) — บันทึกได้ในหน้าต่างจัดการ Step ของงาน VO · "ค้าง" นับจากวันติดตามผลครั้งแรก</p>`;
+}
+function voSumToggle(p){ if(_voSumCollapsed.has(p)) _voSumCollapsed.delete(p); else _voSumCollapsed.add(p); renderVoSummary(); }
+function voSumToggleAll(c){ _voSumCollapsed = c ? new Set(voSumData().map(x=>x.proj)) : new Set(); renderVoSummary(); }
 // ตาราง "VO ที่ค้างติดตาม" ในหน้า Planning vs Actual — อ่านจาก list โดยตรง (งานที่ Status = Done แล้วก็ยังเห็น)
 function renderVoPending(){
   const box=document.getElementById('rptVo'); if(!box) return;
@@ -7258,6 +7354,7 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
   if(t.dataset.p==='pgPostView') loadPostView(false); // build .81
   if(t.dataset.p==='pgCapacity') renderCapacity(); // build .119
   if(t.dataset.p==='pgExec') loadExec(false); // build .100
+  if(t.dataset.p==='pgVo') loadVoSummary(); // build .148
 }));
 
 /* ============ ภาพรวมงานสำหรับ Team Post (build 2026-09-29.81) ============ */
