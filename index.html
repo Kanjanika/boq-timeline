@@ -161,7 +161,8 @@ body{font-family:'Segoe UI','Sarabun','Tahoma',sans-serif;background:var(--bg);c
 #pgVo .vo-sum-row:hover .vo-acts .vo-ib{opacity:1}
 #pgVo .card{box-shadow:none}
 #pgVo .vo-sum-row td:not(.vo-acts){overflow:hidden;text-overflow:ellipsis}
-#pgVo thead th{white-space:nowrap}
+#pgVo .vo-sum-head th{white-space:nowrap;font-weight:600}
+#pgVo #voSumBody{min-width:1300px}
 .seg-part{position:absolute;top:13px;height:3px;border-radius:2px;background:#2563eb;z-index:3;cursor:pointer}
 .seg-part.done{background:#15803d}
 .sa-card{border:1px solid var(--border);border-radius:8px;padding:6px 8px;background:var(--bg)}
@@ -359,7 +360,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.155</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.156</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -679,7 +680,6 @@ tr.pick:hover td{background:var(--bg)}
     </select>
     <label style="font-size:12.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="voSumDone" onchange="renderVoSummary()"> แสดงที่จบแล้ว</label>
     <label style="font-size:12.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="voSumAll" onchange="renderVoSummary()"> รวม Reject / Replace</label>
-    <button class="btn btn2" id="voSumBulk" style="display:none" onclick="voSumBulkClose()" title="VO ที่ Review เสร็จแล้วแต่ยังไม่มีเจรจา/อนุมัติ → ทำเครื่องหมายจบที่ Review ทีเดียว"></button>
     <button class="btn btn2" onclick="voSumToggleAll(true)">⊟ หุบทั้งหมด</button>
     <button class="btn btn2" onclick="voSumToggleAll(false)">⊞ ขยายทั้งหมด</button>
     <button class="btn btn2" onclick="window.print()" title="พิมพ์">🖨️</button>
@@ -6131,7 +6131,13 @@ function renderVoSummary(){
   if(!list.length){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">ไม่มีงาน VO ตามตัวกรอง</div>'; return; }
   const byProj={}; list.forEach(x=>(byProj[x.proj]=byProj[x.proj]||[]).push(x));
   const verKey=v=>{ const m=String(v).match(/(\d+)/); return m?Number(m[1]):9999; };
-  body.innerHTML = Object.entries(byProj).sort((a,b)=>a[0].localeCompare(b[0])).map(([proj,xs])=>{
+  // build .156: หัวตารางเดียวด้านบน ติดค้างตอนเลื่อน (sticky ใต้แถบเมนูบน)
+  const topH=(document.querySelector('.top')?.offsetHeight)||56;
+  const head=`<div class="vo-sum-head" style="position:sticky;top:${topH}px;z-index:20;background:var(--bg);padding-top:2px;margin-bottom:6px">
+    <div style="background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden">
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px">${'<colgroup><col style="width:125px"><col style="width:200px"><col style="width:80px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:165px"><col style="width:85px"><col><col style="width:190px"></colgroup>'}
+    <tr style="text-align:left;color:var(--text2)"><th style="padding:8px 8px 8px 30px;font-weight:600">VO No.</th><th style="padding:8px">Package / Service</th><th style="padding:8px">ผู้ทำ</th><th style="padding:8px">Due (Post)</th><th style="padding:8px">Review (ทีม BOQ)</th><th style="padding:8px">เจรจา</th><th style="padding:8px">อนุมัติ</th><th style="padding:8px">สถานะ</th><th style="padding:8px">วันล่าสุด</th><th style="padding:8px">หมายเหตุล่าสุด</th><th></th></tr></table></div></div>`;
+  body.innerHTML = head + Object.entries(byProj).sort((a,b)=>a[0].localeCompare(b[0])).map(([proj,xs])=>{
     xs.sort((a,b)=>verKey(a.ver)-verKey(b.ver) || a.ver.localeCompare(b.ver));
     const cnt=k=>xs.filter(x=>x.phase===k).length;
     const closed=_voSumCollapsed.has(proj);
@@ -6164,9 +6170,8 @@ function renderVoSummary(){
     return `<div class="card" style="margin-bottom:12px;padding:0;overflow:hidden">
       <div style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:#fff;color:var(--text1);border-left:4px solid var(--primary);border-bottom:1px solid var(--border);cursor:pointer" onclick="voSumToggle('${esc(proj).replace(/'/g,"\\'")}')">
         <span style="color:var(--text3);font-size:11px">${closed?'▶':'▼'}</span><b style="font-size:13.5px">${esc(proj)}</b><span style="font-size:12px;color:var(--text3)">· ${xs.length} VO</span>${teamChips}<span style="flex:1"></span>${chips}</div>
-      ${closed?'':`<div style="overflow:auto"><table style="width:100%;min-width:1300px;border-collapse:collapse;font-size:12.5px;table-layout:fixed">
+      ${closed?'':`<div><table style="width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed">
         <colgroup><col style="width:125px"><col style="width:200px"><col style="width:80px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:165px"><col style="width:85px"><col><col style="width:190px"></colgroup>
-        <thead><tr style="text-align:left;color:var(--text3);font-size:10.5px;font-weight:400"><th style="padding:6px 8px 2px 30px;font-weight:500">VO No.</th><th style="padding:5px 8px">Package / Service</th><th style="padding:5px 8px">ผู้ทำ</th><th style="padding:5px 8px">Due (Post)</th><th style="padding:5px 8px">Review (ทีม BOQ)</th><th style="padding:5px 8px">เจรจา</th><th style="padding:5px 8px">อนุมัติ</th><th style="padding:5px 8px">สถานะ</th><th style="padding:5px 8px">วันล่าสุด</th><th style="padding:5px 8px">หมายเหตุล่าสุด</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`}</div>`;
   }).join('') + `<p style="font-size:11px;color:var(--text3);margin:6px 2px">Review = Step ของทีม BOQ (นับภาระงาน/ความล่าช้า) · เจรจา/อนุมัติ = ติดตามผลกับผู้รับเหมา/Owner (ไม่นับ) — บันทึกได้ในหน้าต่างจัดการ Step ของงาน VO · "ค้าง" นับจากวันติดตามผลครั้งแรก</p>`;
 }
