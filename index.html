@@ -162,7 +162,7 @@ body{font-family:'Segoe UI','Sarabun','Tahoma',sans-serif;background:var(--bg);c
 #pgVo .card{box-shadow:none}
 #pgVo .vo-sum-row td:not(.vo-acts){overflow:hidden;text-overflow:ellipsis}
 #pgVo .vo-sum-head th{white-space:nowrap;font-weight:600}
-#pgVo #voSumBody{min-width:1300px}
+#pgVo #voSumBody,#pgVo #voSumHead{min-width:1300px}
 .seg-part{position:absolute;top:13px;height:3px;border-radius:2px;background:#2563eb;z-index:3;cursor:pointer}
 .seg-part.done{background:#15803d}
 .sa-card{border:1px solid var(--border);border-radius:8px;padding:6px 8px;background:var(--bg)}
@@ -360,7 +360,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.156</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.158</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -667,6 +667,7 @@ tr.pick:hover td{background:var(--bg)}
 
 <!-- ============ PAGE · ทีมรับงานได้อีกทีเมื่อไร (build .119) — ดูได้อย่างเดียว ============ -->
 <div class="page" id="pgVo">
+  <div id="voSumSticky" style="position:sticky;top:56px;z-index:30;background:var(--bg);padding-top:6px;margin-top:-6px">
   <div class="tools" style="flex-wrap:wrap;row-gap:8px;align-items:center">
     <span style="font-weight:700;font-size:14px">📨 สรุปงาน VO รายโครงการ</span>
     <span id="voSumLabel" style="font-size:12px;color:var(--text3);margin-left:6px"></span>
@@ -684,7 +685,9 @@ tr.pick:hover td{background:var(--bg)}
     <button class="btn btn2" onclick="voSumToggleAll(false)">⊞ ขยายทั้งหมด</button>
     <button class="btn btn2" onclick="window.print()" title="พิมพ์">🖨️</button>
   </div>
-  <div id="voSumKpis" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px"></div>
+  <div id="voSumKpis" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px"></div>
+  <div id="voSumHead"></div>
+  </div>
   <div id="voSumBody"></div>
 </div>
 
@@ -6128,16 +6131,18 @@ function renderVoSummary(){
   document.getElementById('voSumKpis').innerHTML = kpi(ng0.length,'VO ทั้งหมด','var(--text1)','')+kpi(c('review'),'กำลัง Review','#1d4ed8','review')+kpi(c('reviewed'),'Review เสร็จ · รอระบุ','#0f766e','reviewed')+kpi(c('nego'),'กำลังเจรจา','#0891b2','nego')+kpi(c('appr'),'รออนุมัติ','#b45309','appr')+kpi(c('done')+c('closed'),`จบแล้ว (อนุมัติ ${c('done')} · จบที่ Review ${c('closed')})`,'#15803d',null);
   const lbl=document.getElementById('voSumLabel'); if(lbl) lbl.textContent=`แสดง ${list.length} / ${ng0.length} งาน${tf?' · ทีม '+tf:''}${showDone?'':' · ซ่อนที่จบแล้ว'}`;
   const bb=document.getElementById('voSumBulk'); if(bb){ const n=c('reviewed'); bb.style.display=n?'':'none'; bb.textContent=`☑️ จบที่ Review ทั้งหมด (${n})`; }
-  if(!list.length){ body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">ไม่มีงาน VO ตามตัวกรอง</div>'; return; }
+  if(!list.length){ const hb=document.getElementById('voSumHead'); if(hb) hb.innerHTML=''; body.innerHTML='<div class="card" style="padding:30px;text-align:center;color:var(--text3)">ไม่มีงาน VO ตามตัวกรอง</div>'; return; }
   const byProj={}; list.forEach(x=>(byProj[x.proj]=byProj[x.proj]||[]).push(x));
   const verKey=v=>{ const m=String(v).match(/(\d+)/); return m?Number(m[1]):9999; };
   // build .156: หัวตารางเดียวด้านบน ติดค้างตอนเลื่อน (sticky ใต้แถบเมนูบน)
   const topH=(document.querySelector('.top')?.offsetHeight)||56;
-  const head=`<div class="vo-sum-head" style="position:sticky;top:${topH}px;z-index:20;background:var(--bg);padding-top:2px;margin-bottom:6px">
+  { const stk=document.getElementById('voSumSticky'); if(stk) stk.style.top=topH+'px'; }
+  const head=`<div class="vo-sum-head" style="padding-bottom:6px">
     <div style="background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden">
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px">${'<colgroup><col style="width:125px"><col style="width:200px"><col style="width:80px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:165px"><col style="width:85px"><col><col style="width:190px"></colgroup>'}
     <tr style="text-align:left;color:var(--text2)"><th style="padding:8px 8px 8px 30px;font-weight:600">VO No.</th><th style="padding:8px">Package / Service</th><th style="padding:8px">ผู้ทำ</th><th style="padding:8px">Due (Post)</th><th style="padding:8px">Review (ทีม BOQ)</th><th style="padding:8px">เจรจา</th><th style="padding:8px">อนุมัติ</th><th style="padding:8px">สถานะ</th><th style="padding:8px">วันล่าสุด</th><th style="padding:8px">หมายเหตุล่าสุด</th><th></th></tr></table></div></div>`;
-  body.innerHTML = head + Object.entries(byProj).sort((a,b)=>a[0].localeCompare(b[0])).map(([proj,xs])=>{
+  { const hb=document.getElementById('voSumHead'); if(hb) hb.innerHTML=head; }
+  body.innerHTML = Object.entries(byProj).sort((a,b)=>a[0].localeCompare(b[0])).map(([proj,xs])=>{
     xs.sort((a,b)=>verKey(a.ver)-verKey(b.ver) || a.ver.localeCompare(b.ver));
     const cnt=k=>xs.filter(x=>x.phase===k).length;
     const closed=_voSumCollapsed.has(proj);
@@ -6145,7 +6150,7 @@ function renderVoSummary(){
     const TEAM_ORDER=['ST','AR&ID','MEP','Budget'];
     const byTeam={}; xs.forEach(x=>(byTeam[x.team]=byTeam[x.team]||[]).push(x));
     const teamKeys=Object.keys(byTeam).sort((a,b)=>{ const ia=TEAM_ORDER.indexOf(a.split(',')[0]), ib=TEAM_ORDER.indexOf(b.split(',')[0]); return (ia<0?99:ia)-(ib<0?99:ib) || a.localeCompare(b); });
-    const teamChips = teamKeys.map(t=>`<span style="font-size:11px;color:var(--text2);background:var(--bg);border-radius:8px;padding:1px 7px;margin-left:2px">${esc(t)} ${byTeam[t].length}</span>`).join('');
+    const teamChips = teamKeys.map(t=>`<span style="font-size:11px;color:var(--text2);background:#fff;border-radius:8px;padding:1px 7px;margin-left:2px">${esc(t)} ${byTeam[t].length}</span>`).join('');
     const rowHtml = x=>{ const ph=VO_PHASE[x.phase];
       const rev = x.reviewDone ? `<span style="color:#15803d">✓ เสร็จ</span>` : x.tot ? `${x.cl}/${x.tot} · ${esc(x.curStep)}` : esc(x.status||'—');
       const ngTxt = x.ng.length ? `${x.ng.length} ครั้ง · ${esc(x.ng[x.ng.length-1].result||'รอผล')}` : '—';
@@ -6168,8 +6173,8 @@ function renderVoSummary(){
           <button class="vo-ib" onclick="voSumEdit('${x.id}')" title="บันทึกเจรจา / อนุมัติ">📨 ติดตามผล</button></td></tr>`; };
     const rows = teamKeys.map(t=>`<tr><td colspan="11" style="color:var(--primary-dk);font-weight:700;font-size:11.5px;padding:8px 10px 3px 16px">${esc(t)} <span style="color:var(--text3);font-weight:400">· ${byTeam[t].length} รายการ</span></td></tr>`+byTeam[t].map(rowHtml).join('')).join('');
     return `<div class="card" style="margin-bottom:12px;padding:0;overflow:hidden">
-      <div style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:#fff;color:var(--text1);border-left:4px solid var(--primary);border-bottom:1px solid var(--border);cursor:pointer" onclick="voSumToggle('${esc(proj).replace(/'/g,"\\'")}')">
-        <span style="color:var(--text3);font-size:11px">${closed?'▶':'▼'}</span><b style="font-size:13.5px">${esc(proj)}</b><span style="font-size:12px;color:var(--text3)">· ${xs.length} VO</span>${teamChips}<span style="flex:1"></span>${chips}</div>
+      <div style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--primary-lt);color:var(--text1);border-left:4px solid var(--primary);border-bottom:1px solid #ccfbf1;cursor:pointer" onclick="voSumToggle('${esc(proj).replace(/'/g,"\\'")}')">
+        <span style="color:var(--primary);font-size:11px">${closed?'▶':'▼'}</span><b style="font-size:13.5px">${esc(proj)}</b><span style="font-size:12px;color:var(--text3)">· ${xs.length} VO</span>${teamChips}<span style="flex:1"></span>${chips}</div>
       ${closed?'':`<div><table style="width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed">
         <colgroup><col style="width:125px"><col style="width:200px"><col style="width:80px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:110px"><col style="width:165px"><col style="width:85px"><col><col style="width:190px"></colgroup>
         <tbody>${rows}</tbody></table></div>`}</div>`;
