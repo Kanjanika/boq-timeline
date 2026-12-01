@@ -360,7 +360,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.159</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-01.160</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -561,7 +561,7 @@ tr.pick:hover td{background:var(--bg)}
 <div class="page" id="pgExec">
   <div class="tools" style="flex-wrap:wrap;row-gap:8px;align-items:center">
     <span style="font-weight:700;font-size:14px">📑 สรุปผู้บริหาร · ทีม BOQ</span>
-    <span style="font-size:12.5px;color:var(--text2);margin-left:10px">เดือนที่ Due Date ส่งงาน:</span>
+    <span style="font-size:12.5px;color:var(--text2);margin-left:10px">ช่วง Due Date ส่งงาน:</span>
     <select id="exMonth" onchange="renderExec()" style="border:1px solid var(--border);border-radius:8px;padding:5px 8px;font-size:12.5px;background:var(--bg2);color:var(--text1)"></select>
     <span style="flex:1"></span>
     <button class="btn btn2" onclick="loadExec(true)">🔄 รีเฟรช</button>
@@ -8468,24 +8468,29 @@ function renderExec(){
   const sel = document.getElementById('exMonth');
   if(sel && sel.dataset.key !== months.join('|')){
     const cur = sel.value || (months.includes(curKey) ? curKey : months[0]);
-    sel.innerHTML = months.map(k=>`<option value="${k}">${exMonthLabel(k)}</option>`).join('');
-    sel.dataset.key = months.join('|'); sel.value = months.includes(cur) ? cur : (months[0]||'');
+    // build .160: เลือกรายปีได้ (value = "Y2026")
+    const years = [...new Set(months.map(k=>k.slice(0,4)))].sort().reverse();
+    sel.innerHTML = `<optgroup label="รายปี">${years.map(y=>`<option value="Y${y}">ทั้งปี ${+y+543}</option>`).join('')}</optgroup>`
+      + `<optgroup label="รายเดือน">${months.map(k=>`<option value="${k}">${exMonthLabel(k)}</option>`).join('')}</optgroup>`;
+    sel.dataset.key = months.join('|'); sel.value = (months.includes(cur) || /^Y\d{4}$/.test(cur)) ? cur : (months[0]||'');
   }
   const mk = sel ? sel.value : curKey;
   if(!mk){ body.innerHTML = '<div style="padding:24px;color:var(--text3)">ยังไม่มีงานที่มี Due Date</div>'; return; }
-  const inMonth = rows.filter(r=>r.monthKey===mk);
-  const S = exStats(inMonth), P = exStats(rows.filter(r=>r.monthKey===exShiftMonth(mk,-1)));
+  const isYear = /^Y\d{4}$/.test(mk), yr = isYear ? mk.slice(1) : '';
+  const periodLbl = isYear ? `ปี ${+yr+543}` : exMonthLabel(mk), prevWord = isYear ? 'ปีก่อน' : 'เดือนก่อน', thisWord = isYear ? 'ปีนี้' : 'เดือนนี้';
+  const inMonth = isYear ? rows.filter(r=>r.monthKey.startsWith(yr+'-')) : rows.filter(r=>r.monthKey===mk);
+  const S = exStats(inMonth), P = exStats(isYear ? rows.filter(r=>r.monthKey.startsWith((+yr-1)+'-')) : rows.filter(r=>r.monthKey===exShiftMonth(mk,-1)));
   const card = (label, val, sub, color) => `<div style="flex:1 1 150px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:#fff">
       <div style="font-size:11.5px;color:var(--text3);font-weight:600">${label}</div>
       <div style="font-size:26px;font-weight:800;color:${color||'var(--text1)'};line-height:1.2">${val}</div>
       <div style="font-size:11px;color:var(--text2);margin-top:2px">${sub||''}</div></div>`;
-  const diff = (a,b,unit,goodUp) => { if(a==null || b==null) return ''; const d = a-b; if(!d) return `<span style="color:var(--text3)">เท่าเดือนก่อน</span>`;
-    const good = goodUp ? d>0 : d<0; return `<span style="color:${good?'#15803d':'#dc2626'};font-weight:700">${d>0?'▲':'▼'} ${Math.abs(Math.round(d*10)/10)}${unit}</span> <span style="color:var(--text3)">จากเดือนก่อน</span>`; };
+  const diff = (a,b,unit,goodUp) => { if(a==null || b==null) return ''; const d = a-b; if(!d) return `<span style="color:var(--text3)">เท่า${prevWord}</span>`;
+    const good = goodUp ? d>0 : d<0; return `<span style="color:${good?'#15803d':'#dc2626'};font-weight:700">${d>0?'▲':'▼'} ${Math.abs(Math.round(d*10)/10)}${unit}</span> <span style="color:var(--text3)">จาก${prevWord}</span>`; };
   const pctColor = S.pct==null ? 'var(--text3)' : S.pct>=80 ? '#15803d' : S.pct>=60 ? '#d97706' : '#dc2626';
   const kpis = `<div style="display:flex;flex-wrap:wrap;gap:10px">
     ${card('% ส่งตรงเวลา', S.pct==null?'—':S.pct+'%', diff(S.pct,P.pct,' จุด',true), pctColor)}
     ${card('จำนวนโครงการ', S.projects, diff(S.projects,P.projects,' โครงการ',true), 'var(--primary)')}
-    ${card('งานทั้งหมดที่ Due เดือนนี้', S.total, `${diff(S.total,P.total,' งาน',true)}${S.excluded?` · ไม่นับ Reject/Replace ${S.excluded}`:''}`)}
+    ${card(`งานทั้งหมดที่ Due ${thisWord}`, S.total, `${diff(S.total,P.total,' งาน',true)}${S.excluded?` · ไม่นับ Reject/Replace ${S.excluded}`:''}`)}
     ${card('เสร็จทันกำหนด', S.ontime, S.nodate?`+ เสร็จแต่ไม่มีวันปิด Step ${S.nodate}`:'', '#15803d')}
     ${card('เลยกำหนด', S.late + S.overdue, `ส่งช้า ${S.late} · ยังไม่ส่ง ${S.overdue} · ช้าเฉลี่ย ${S.avgLate.toFixed(1)} วัน`, '#dc2626')}
     ${card('ยังไม่ถึงกำหนด', S.open, 'กำลังดำเนินการ')}
@@ -8534,14 +8539,14 @@ function renderExec(){
   const reasonBox = `<div class="ex-box"><div class="ex-h">เหตุผลที่เลื่อนวัน (${S.postponed} งาน)</div>${reasonKeys.length ? reasonKeys.map(k=>`
       <div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px"><div style="flex:1">${esc(k)}<div style="font-size:10.5px;color:var(--text3)">${esc([...reasons[k].jobs].slice(0,4).join(', '))}${reasons[k].jobs.size>4?' …':''}</div></div>
       <div style="white-space:nowrap;text-align:right"><b>${reasons[k].n}</b> ครั้ง<div style="font-size:10.5px;color:var(--text3)">รวม ${reasons[k].days} วัน</div></div></div>`).join('')
-      : '<div style="font-size:12.5px;color:var(--text3);padding:6px 0">ไม่มีการเลื่อนวันในเดือนนี้</div>'}
+      : '<div style="font-size:12.5px;color:var(--text3);padding:6px 0">ไม่มีการเลื่อนวันใน'+thisWord+'</div>'}
     <div style="font-size:10.5px;color:var(--text3);margin-top:6px">ที่มา: BOQ Date History (บันทึกเมื่อแก้วันที่ผ่านปุ่ม ✏️ ในหน้า Timeline พร้อมใส่เหตุผล)</div></div>`;
   // แนวโน้ม 6 เดือน
-  const trendKeys = [5,4,3,2,1,0].map(n=>exShiftMonth(mk,-n));
+  const trendKeys = isYear ? [...Array(12).keys()].map(i=>`${yr}-${String(i+1).padStart(2,'0')}`) : [5,4,3,2,1,0].map(n=>exShiftMonth(mk,-n));
   const trend = trendKeys.map(k=>({ k, s: exStats(rows.filter(r=>r.monthKey===k)) }));
   const maxN = Math.max(1, ...trend.map(t=>t.s.total));
-  const trendBox = `<div class="ex-box"><div class="ex-h">แนวโน้ม 6 เดือน — จำนวนงาน และ % ส่งตรงเวลา</div>
-    <div style="display:flex;align-items:flex-end;gap:10px;height:150px;padding:6px 4px 0">${trend.map(t=>{
+  const trendBox = `<div class="ex-box"><div class="ex-h">${isYear?`รายเดือน ${periodLbl}`:'แนวโน้ม 6 เดือน'} — จำนวนงาน และ % ส่งตรงเวลา</div>
+    <div style="display:flex;align-items:flex-end;gap:${isYear?4:10}px;height:150px;padding:6px 4px 0">${trend.map(t=>{
       const h = Math.round(t.s.total/maxN*100), on = t.s.total ? Math.round(t.s.ontime/t.s.total*h) : 0;
       return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${exMonthLabel(t.k)}: ${t.s.total} งาน · ทัน ${t.s.ontime} · เลย ${t.s.late+t.s.overdue}">
         <div style="font-size:11px;font-weight:700;color:${t.s.pct==null?'var(--text3)':t.s.pct>=80?'#15803d':t.s.pct>=60?'#d97706':'#dc2626'}">${t.s.pct==null?'—':t.s.pct+'%'}</div>
@@ -8554,7 +8559,7 @@ function renderExec(){
   S.main.forEach(r => r.people.forEach(p => { ppl[p] = ppl[p] || { n:0, late:0 }; ppl[p].n++; if(r.result==='late'||r.result==='overdue') ppl[p].late++; }));
   const pplKeys = Object.keys(ppl).sort((a,b)=>ppl[b].n-ppl[a].n);
   const maxP = Math.max(1, ...pplKeys.map(k=>ppl[k].n));
-  const peopleBox = `<div class="ex-box"><div class="ex-h">ภาระงานต่อคน (งานที่ Due เดือนนี้)</div>${pplKeys.length ? pplKeys.map(k=>`
+  const peopleBox = `<div class="ex-box"><div class="ex-h">ภาระงานต่อคน (งานที่ Due ${thisWord})</div>${pplKeys.length ? pplKeys.map(k=>`
       <div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px"><div style="width:80px;font-weight:600">${esc(k)}</div>
       <div style="flex:1;background:#f1f5f9;border-radius:3px;height:12px;position:relative"><div style="width:${ppl[k].n/maxP*100}%;height:100%;background:#0e7490;opacity:.55;border-radius:3px"></div></div>
       <div style="width:70px;text-align:right">${ppl[k].n} งาน${ppl[k].late?` <span style="color:#dc2626">(${ppl[k].late})</span>`:''}</div></div>`).join('')
@@ -8571,7 +8576,7 @@ function renderExec(){
       <td style="${tdL};white-space:nowrap">${r.result==='late'?`<span style="color:#dc2626">ส่งช้า ${r.lateDays} วัน</span>`:r.result==='overdue'?`<span style="color:#dc2626;font-weight:700">ยังไม่ส่ง · เลย ${r.lateDays} วัน</span>`:r.result==='ontime'?'<span style="color:#15803d">ทัน</span>':'<span style="color:var(--text3)">ยังไม่ถึงกำหนด</span>'}</td>
       <td style="${tdL}">${r.hist.length ? r.hist.map(h=>`+${h.delta} วัน · ${esc(h.reason||'ไม่ระบุเหตุผล')}`).join('<br>') : '—'}</td></tr>`).join('')}</tbody></table>` : '<div style="font-size:12.5px;color:var(--text3)">ไม่มีงานที่เลยกำหนดหรือถูกเลื่อน 👍</div>'}</div>`;
   // งานเสี่ยงเดือนหน้า
-  const nk = exShiftMonth(mk, 1);
+  const nk = exShiftMonth(isYear ? curKey : mk, 1);
   const today = new Date(); today.setHours(0,0,0,0);
   const risk = rows.filter(r=>r.monthKey===nk && !r.excluded && !r.done).map(r=>{
     const why = [];
@@ -8589,8 +8594,8 @@ function renderExec(){
   body.innerHTML = `<style>.ex-box{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:#fff;break-inside:avoid}.ex-h{font-weight:700;font-size:13.5px;margin-bottom:8px;color:var(--text1)}
       .ex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px}
       @media print{.ex-grid{grid-template-columns:1fr 1fr}#pgExec{padding:0}}</style>
-    <div style="margin-bottom:10px"><div style="font-size:18px;font-weight:800">สรุปผลงานทีม BOQ · ${exMonthLabel(mk)}</div>
-      <div style="font-size:12px;color:var(--text3)">นับจากงานที่ Due Date (วันที่ Post ขอส่ง) อยู่ในเดือนนี้ · ข้อมูล ณ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})}</div></div>
+    <div style="margin-bottom:10px"><div style="font-size:18px;font-weight:800">สรุปผลงานทีม BOQ · ${periodLbl}</div>
+      <div style="font-size:12px;color:var(--text3)">นับจากงานที่ Due Date (วันที่ Post ขอส่ง) อยู่ใน${thisWord} · ข้อมูล ณ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})}</div></div>
     ${kpis}
     <div class="ex-grid">${trendBox}${reasonBox}</div>
     <div style="margin-top:12px">${projBox}</div>
