@@ -163,6 +163,9 @@ body{font-family:'Segoe UI','Sarabun','Tahoma',sans-serif;background:var(--bg);c
 #pgVo .vo-sum-row td:not(.vo-acts){overflow:hidden;text-overflow:ellipsis}
 #pgVo .vo-sum-head th{white-space:nowrap;font-weight:600}
 #pgVo #voSumBody,#pgVo #voSumHead{min-width:1300px}
+/* build .162: ย่อทั้งหน้าเหลือ 90% (เท่ากับซูมเบราว์เซอร์ 90%) ตามที่ผู้ใช้ขอ */
+html{zoom:0.9}
+@media print{html{zoom:1}}
 .wm-tg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:12px;vertical-align:middle}
 .wm-tg button{border:none;background:#fff;padding:5px 10px;cursor:pointer;color:var(--text2);font-size:12px}
 .wm-tg button+button{border-left:1px solid var(--border)}
@@ -366,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.161</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.163</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -497,7 +500,7 @@ tr.pick:hover td{background:var(--bg)}
       <div class="card">
         <h3>👥 Manpower · ใครว่างอยู่บ้าง <small>คำนวณจริงจาก Step ที่ยังไม่ปิดใน Timeline (2 สัปดาห์ข้างหน้า)</small></h3>
         <table>
-          <thead><tr><th>QS</th><th>ทีม</th><th>Utilization ตอนนี้</th><th>ว่างรับงานใหม่ตั้งแต่</th><th>สถานะ</th></tr></thead>
+          <thead id="mpHead"><tr><th>QS</th><th>ทีม</th><th>Utilization ตอนนี้</th><th>ว่างรับงานใหม่ตั้งแต่</th><th>สถานะ</th></tr></thead>
           <tbody id="mpTable">
           </tbody>
         </table>
@@ -5610,6 +5613,12 @@ function renderManpower(){
   // build .161: B = งาน BOQ อย่างเดียว · BP = แสดง BOQ แล้วบอกว่า "ถ้ารวมงานช่วย Post" เป็นเท่าไร
   const perPerson = computeManpower(WM_MODE==='BP' ? ['B','P'] : [WM_MODE]);
   const perB = WM_MODE==='BP' ? computeManpower(['B']) : null;
+  const perP = WM_MODE==='BP' ? computeManpower(['P']) : null;
+  // build .163: โหมดทั้งคู่ → Utilization แยก 3 คอลัมน์ (งาน BOQ · ช่วย Post · รวม)
+  const hd=document.getElementById('mpHead');
+  if(hd) hd.innerHTML = WM_MODE==='BP'
+    ? `<tr><th rowspan="2">QS</th><th rowspan="2">ทีม</th><th colspan="3" style="text-align:center">Utilization ตอนนี้</th><th rowspan="2">ว่างรับงานใหม่ตั้งแต่</th><th rowspan="2">สถานะ</th></tr><tr><th>🏗️ งาน BOQ</th><th>🤝 ช่วย Post</th><th>รวม</th></tr>`
+    : `<tr><th>QS</th><th>ทีม</th><th>Utilization ตอนนี้${WM_MODE==='P'?' (ช่วย Post)':' (งาน BOQ)'}</th><th>ว่างรับงานใหม่ตั้งแต่</th><th>สถานะ</th></tr>`;
   const rows = [...ALL_TEAM_MEMBERS.keys()].map(name=>{
     const teamLabel = [...new Set([...ALL_TEAM_MEMBERS.get(name)].map(k=>POOL_LABEL[k]||k))].join(' · ');
     const p = perPerson[name] || {occupiedDays:0, maxEnd:null};
@@ -5619,10 +5628,13 @@ function renderManpower(){
     const status = util>100 ? {cls:'b-overload',label:'⚠ Overload'} : util>=85 ? {cls:'b-busy',label:'ไม่ว่าง'} : util>=60 ? {cls:'b-part',label:'ว่างบางส่วน'} : {cls:'b-free',label:'ว่าง'};
     const pb = perB ? (perB[name] || {occupiedDays:0}) : null;
     const utilB = pb ? Math.max(0, Math.round(pb.occupiedDays/MP_WINDOW_DAYS*100)) : null;
-    return {name, teamLabel, util, utilB, freeFrom, status};
+    const pp = perP ? (perP[name] || {occupiedDays:0}) : null;
+    const utilP = pp ? Math.max(0, Math.round(pp.occupiedDays/MP_WINDOW_DAYS*100)) : null;
+    return {name, teamLabel, util, utilB, utilP, freeFrom, status};
   }).sort((a,b)=>b.util-a.util);
-  tbody.innerHTML = rows.map(r=>`<tr><td><b>${r.name}</b></td><td>${r.teamLabel}</td><td style="${r.util>100?'color:#7f1d1d;font-weight:700':''}">${r.utilB!=null && r.utilB!==r.util ? `<span title="งาน BOQ อย่างเดียว ${r.utilB}% · รวมงานช่วย Post ${r.util}%">${r.utilB}% <small style="color:#b45309">→ ${r.util}%</small></span>` : r.util+'%'}</td><td>${r.freeFrom}</td><td><span class="badge ${r.status.cls}">${r.status.label}</span></td></tr>`).join('')
-    + (WM_MODE==='BP' ? `<tr><td colspan="5" style="font-size:11px;color:var(--text3);padding:6px 10px">ตัวเลข "x% → y%" = งาน BOQ อย่างเดียว → รวมงานช่วย Post (เลือกดูแยกได้ที่ปุ่ม งาน BOQ / ช่วย Post / ทั้งคู่)</td></tr>` : '');
+  const uc = u => `<td style="${u>100?'color:#7f1d1d;font-weight:700':''}">${u}%</td>`;
+  tbody.innerHTML = rows.map(r=>`<tr><td><b>${r.name}</b></td><td>${r.teamLabel}</td>${WM_MODE==='BP' ? `${uc(r.utilB)}<td style="color:${r.utilP?'#b45309':'var(--text3)'}">${r.utilP?r.utilP+'%':'—'}</td>${uc(r.util)}` : uc(r.util)}<td>${r.freeFrom}</td><td><span class="badge ${r.status.cls}">${r.status.label}</span></td></tr>`).join('')
+    + (WM_MODE==='BP' ? `<tr><td colspan="7" style="font-size:11px;color:var(--text3);padding:6px 10px">% = จำนวนวันที่ติดงานใน 2 สัปดาห์ข้างหน้า · รวม = งาน BOQ + ช่วย Post (วันที่ทำ 2 งานซ้อนกันนับทั้งคู่) · สถานะ/วันว่าง คิดจากรวม</td></tr>` : '');
 }
 function syncRowHeights(){
   // label pane กับ track pane เป็นคนละ DOM ต้นไม้ (ดูหมายเหตุใน CSS) แต่ต้องสูงเท่ากันทีละแถว ไม่งั้นแถวจะเยื้องไม่ตรงกัน
