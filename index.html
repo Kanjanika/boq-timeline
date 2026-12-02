@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.163</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.165</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -972,7 +972,7 @@ tr.pick:hover td{background:var(--bg)}
     <h3>⚙️ จัดการ Step</h3>
     <div class="sub" id="mSub">—</div>
     <div class="frow">
-      <div class="field"><label>👤 ผู้ทำหลัก</label><select id="mWho" onchange="renderHrsInputs()"></select></div>
+      <div class="field" id="mWhoField" style="display:none"><label>👤 ผู้ทำหลัก</label><select id="mWho" onchange="renderHrsInputs()"></select></div>
       <div class="field"><label>📅 แผน (แก้ไขได้)<br><small style="color:var(--text3);font-weight:400" id="mPlanDur">—</small></label>
         <div style="display:flex;gap:4px;align-items:center">
           <input type="date" id="mPlanStart" style="flex:1;min-width:0" oninput="updateMPlanDurLabel()" onchange="saSyncPlan()">
@@ -981,27 +981,27 @@ tr.pick:hover td{background:var(--bg)}
         </div>
       </div>
     </div>
-    <div class="field" id="mCoAssignField">
+    <div class="field" id="mCoAssignField" style="display:none">
       <label>👥 ผู้ร่วมทีม <small style="color:var(--text3);font-weight:400">(เลือกเพิ่มได้ เพราะอาจวัดร่วมกัน)</small></label>
       <div id="mCoAssign" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;padding:6px 8px;background:var(--bg);border-radius:7px;border:1px solid var(--border);min-height:34px"></div>
     </div>
     <div class="field" id="mVoField" style="display:none">
-      <label style="display:flex;align-items:center;gap:6px">📨 ติดตามผล VO <small style="color:var(--text3);font-weight:400;flex:1">เจรจากับผู้รับเหมา / สรุปกับ Owner — ไม่นับเป็นภาระงานหรือความล่าช้าของทีม</small></label>
+      <label style="display:flex;align-items:center;gap:6px">📨 ขั้นตอนงาน VO <small style="color:var(--text3);font-weight:400;flex:1">เลือกว่า VO นี้ทำถึงขั้นไหน · กดปุ่มแล้วใส่วันที่วันนี้ให้เอง</small></label>
       <div id="mVoBox" style="border:1px solid var(--border);background:var(--bg);border-radius:8px;padding:8px 10px"></div>
     </div>
     <div class="field" id="mPartsField">
-      <label style="display:flex;align-items:center;gap:6px">🧩 แบ่งงานรายคน <small style="color:var(--text3);font-weight:400;flex:1">พื้นที่/ขอบเขต และวันของแต่ละคน (เริ่ม/จบไม่ตรงกันได้)</small>
+      <label style="display:flex;align-items:center;gap:6px">🧩 ผู้ทำงาน <small style="color:var(--text3);font-weight:400;flex:1">แต่ละคนกด ▶ เริ่มงาน / ✓ ปิดงาน แล้วกด 💾 บันทึก · ทุกคนปิดครบ = ปิด Step ให้เอง</small>
         <button type="button" class="btn btn2" style="padding:2px 9px;font-size:11.5px" onclick="saAddPart()">＋ เพิ่มคน</button></label>
       <div id="mParts" style="display:flex;flex-direction:column;gap:6px;margin-top:5px"></div>
       <small id="mPartsHint" style="color:var(--text3);font-size:11px"></small>
     </div>
-    <div class="frow">
+    <div class="frow" id="mActFrow" style="display:none">
       <div class="field"><label>▶ วันเริ่มงานจริง<br><small style="color:var(--text3);font-weight:400">เริ่มก่อน/ช้ากว่าแผนได้</small></label><input type="date" id="mStart"></div>
       <div class="field"><label>✅ วันที่ปิดจบงาน<br><small style="color:var(--text3);font-weight:400">เว้นว่างถ้ายังไม่จบ</small></label><input type="date" id="mDate"></div>
     </div>
     <div class="frow">
       <div class="field"><label>ชั่วโมงที่ใช้ (ครั้งนี้)<br><small style="color:var(--text3);font-weight:400" id="mHrsTotal">สะสม 0 ชม.</small></label><div id="mHrsList" style="display:flex;flex-direction:column;gap:4px"></div></div>
-      <div class="field"><label>บทบาทครั้งนี้</label><select id="mRole"><option>QS (ทำงาน)</option><option>Review</option><option>Approve</option></select></div>
+      <div class="field" style="display:none"><label>บทบาทครั้งนี้</label><select id="mRole"><option>QS (ทำงาน)</option><option>Review</option><option>Approve</option></select></div>
     </div>
     <div class="field"><label>หมายเหตุ (เพิ่มบันทึกใหม่)</label><input id="mNote" placeholder="เช่น แบบ revision ระหว่างทาง"></div>
     <div class="field"><label>📜 ประวัติการทำงาน (QS/Review/Approve)</label><div class="read" id="mHistory" style="white-space:pre-line;max-height:120px;overflow-y:auto;font-size:11.5px">—</div></div>
@@ -1291,7 +1291,7 @@ const DEFAULT_STEP_TEMPLATES = {
   'Budget':               [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
   'VE':                   [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
   'Cost Exercise':        [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
-  'VO':                   [ {name:'Take-off ปริมาณ', ratio:0.5}, {name:'Pricing', ratio:0.5}, {name:'QA', days:2} ],
+  'VO':                   [ {name:'Estimate+QA', ratio:1} ],   // build .165: VO = 1 Step (ต่อรอง ผรม./Present Owner อยู่ในขั้นตอนงาน VO)
   'Meeting - Online':     [ {name:'Prepare', days:3}, {name:'Meeting', days:1} ],
   'Meeting - Onsite':     [ {name:'Prepare', days:3}, {name:'Meeting', days:1} ],
   // Check Progress: ยุบไปรวมกับ Payment Certificate → ใช้ชุด Step เดียวกัน
@@ -1299,7 +1299,7 @@ const DEFAULT_STEP_TEMPLATES = {
   'Payment Certificate':  [ {name:'Check Progress', days:1}, {name:'Report', days:2}, {name:'QA', days:1} ],
   // build .126: Service ใหม่ — ค่าเริ่มต้น เตรียมข้อมูล/ต่อรอง (สัดส่วนที่เหลือ) → QA 2 วัน · ปรับได้ที่ ⚙️ Step Template
   'Negotiate with Contractor': [ {name:'Negotiate', ratio:1}, {name:'QA', days:2} ],
-  'VO - General':                        [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
+  'VO - General':                        [ {name:'Estimate+QA', ratio:1} ],
   'Cost Exercise - Budget Stage':        [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
   'Cost Exercise - Bidding Stage':       [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
   'Cost Exercise - Post Services Stage': [ {name:'Estimate', ratio:1}, {name:'QA', days:2} ],
@@ -1377,6 +1377,8 @@ function getCompressWeights(serviceType, tmpl, sug, stepSplitRatios, offset){
 }
 // STEP_TEMPLATES: สำเนาที่ใช้งานจริง (โหลดค่าที่ผู้ใช้แก้ไว้จาก localStorage ทับค่าเริ่มต้นถ้ามี — ดู loadStepTemplatesFromStorage)
 let STEP_TEMPLATES = JSON.parse(JSON.stringify(DEFAULT_STEP_TEMPLATES));
+// build .165: ชุด Step VO เดิม — ใช้กับงาน VO ที่ Commit ไว้ก่อน (มี S2/S3 อยู่แล้ว) ไม่ให้ Step หาย
+const VO_LEGACY_TPL = { 'VO':[ {name:'Take-off ปริมาณ'}, {name:'Pricing'}, {name:'QA'} ], 'VO - General':[ {name:'Estimate'}, {name:'QA'} ] };
 const STEP_TEMPLATES_STORAGE_KEY = 'boq_step_templates_v2'; // build .112: เปลี่ยน key → ค่าที่เคยแก้เองในเบราว์เซอร์ (v1) ไม่ทับชุด Step ใหม่
 function loadStepTemplatesFromStorage(){
   try{
@@ -1393,6 +1395,7 @@ function loadStepTemplatesFromStorage(){
         }
       }
       STEP_TEMPLATES = {...JSON.parse(JSON.stringify(DEFAULT_STEP_TEMPLATES)), ...parsed};
+      ['VO','VO - General'].forEach(k=>{ STEP_TEMPLATES[k]=JSON.parse(JSON.stringify(DEFAULT_STEP_TEMPLATES[k])); }); // build .165
     }
   }catch(e){ console.warn('โหลด Step Template จาก localStorage ไม่สำเร็จ ใช้ค่าเริ่มต้นแทน', e); }
 }
@@ -4760,6 +4763,8 @@ async function bootLive(){
             // (Blank BOQ = S1–S2, Pretender = S3–S5) · แถวเก่าที่ไม่มี parentTaskId (รวม Blank+Pretender) ใช้ S1–S5
             const _pOff = getStepOffset('Pretender'), _pLen = getTemplateForService('Pretender').length, _bLen = getTemplateForService('Blank BOQ').length;
             let _lo = 1, _tl = getTemplateForService(hintService).length;
+            var _voLegacyT = (/^vo/i.test(hintService||'') && row.steps.some(st=>st.s>1)) ? (VO_LEGACY_TPL[hintService] || VO_LEGACY_TPL['VO']) : null; // build .165
+            if(_voLegacyT) _tl = Math.max(_tl, _voLegacyT.length);
             if(_legacy){
               if(!row.parentTaskId) _tl = _pOff + _pLen;
               else if(hintService==='Pretender'){ _lo = _pOff + 1; _tl = _pOff + _pLen; }
@@ -4775,6 +4780,7 @@ async function bootLive(){
             }
           }
           row.steps.forEach(st=>{ st.name = resolveStepName(st.s, hintService); });
+          if(typeof _voLegacyT!=='undefined' && _voLegacyT) row.steps.forEach(st=>{ if(_voLegacyT[st.s-1]) st.name=_voLegacyT[st.s-1].name; });
           // แถวหนึ่ง (ทีม) อาจรวม Blank BOQ (S1-S4) กับ Pretender (S5-S8) เข้าด้วยกัน ถ้า commit แยกกันแต่ตกที่
           // Project+Package+SubTeam เดียวกัน — resolveRowServiceLabel เช็คจากเลข Step จริงในแถวนี้เพื่อไม่ให้เห็นแค่
           // Service แรกที่เจอ (บั๊กที่ผู้ใช้เจอ: โครงการที่มีทั้ง Blank BOQ และ Pretender แต่โชว์แค่ Blank BOQ)
@@ -5933,7 +5939,7 @@ document.addEventListener('DOMContentLoaded', wmRenderToggles);
    1 แถว = 1 ครั้ง: ParentTaskID, Stage (Negotiate|Approve), Round, PlanDate, ActualDate, Result, Note
    ส่วนติดตามผล "ไม่นับ" เป็นภาระงาน/ความล่าช้าของทีม (computeDelayStatus ดูแค่ Step) */
 let VO_LIST=null, _voResolved=false, _voByTask={};
-const VO_STAGE = { Negotiate:'เจรจา VO', Approve:'อนุมัติ VO' };
+const VO_STAGE = { Negotiate:'ต่อรอง ผรม.', Approve:'Present Owner' }; // build .165
 const VO_RESULTS = ['', 'ผ่าน', 'ไม่ผ่าน / แก้ไข', 'รอนัดใหม่'];
 function isVoRow(row){ return /^vo/i.test(String(row && row.service || '').trim()); }
 async function voResolveList(){
@@ -5958,13 +5964,14 @@ function voState(list){
   if(!list || !list.length) return null;
   // build .151: Stage = Close → จบที่ Review (ไม่ต้องเจรจา/อนุมัติ)
   const cl = list.find(v=>v.stage==='Close');
-  if(cl) return { last:cl, done:true, closed:true, lbl:'☑️ จบที่ Review', first:'', lastDate:cl.ad||cl.pd||'', count:0 };
+  if(cl){ const oth=list.filter(v=>v!==cl); const ds=oth.flatMap(v=>[v.ad,v.pd]).filter(Boolean).sort();
+    return { last:cl, done:true, closed:true, lbl: oth.length ? '✅ จบงาน VO' : '☑️ จบที่ Estimate+QA', first:ds[0]||'', lastDate:cl.ad||ds[ds.length-1]||'', count:oth.length }; }
   const ap = list.filter(v=>v.stage==='Approve'), ng = list.filter(v=>v.stage==='Negotiate');
   const last = (ap.length?ap:ng)[(ap.length?ap:ng).length-1];
   const done = !!(last.stage==='Approve' && /^ผ่าน/.test(last.result));
   const lbl = last.stage==='Approve'
-    ? (done ? '✅ อนุมัติแล้ว' : /ไม่ผ่าน/.test(last.result) ? `อนุมัติ #${last.round} ไม่ผ่าน` : `รออนุมัติ #${last.round}`)
-    : (/^ผ่าน/.test(last.result) ? 'เจรจาจบ · รอส่งอนุมัติ' : `เจรจา #${last.round}`);
+    ? (done ? '✅ Owner อนุมัติแล้ว' : /ไม่ผ่าน/.test(last.result) ? `Present Owner #${last.round} ไม่ผ่าน` : `Present Owner #${last.round}`)
+    : (/^ผ่าน/.test(last.result) ? 'ต่อรองจบ · รอ Present Owner' : `ต่อรอง ผรม. #${last.round}`);
   const dates = list.flatMap(v=>[v.pd,v.ad]).filter(Boolean).sort();
   return { last, done, lbl, first:dates[0]||'', lastDate:dates[dates.length-1]||'', count:list.length };
 }
@@ -5992,39 +5999,70 @@ function voOpen(row, boxId){
   const list=all.filter(v=>v.stage!=='Close').map(v=>({...v}));
   _voEdit={ row, orig:list.map(v=>({...v})), boxId:boxId||'mVoBox' };
   const warn = !LIVE_MODE ? 'โหมดตัวอย่าง — ยังไม่บันทึก' : (_voResolved && !VO_LIST) ? '⚠️ ยังไม่พบ list "BOQ VO Followup"' : '';
+  const hasN=list.some(v=>v.stage==='Negotiate'), hasA=list.some(v=>v.stage==='Approve');
+  // build .165: เลือกขั้นตอนของ VO นี้ 1 / 1+2 / 1+2+3 · ปุ่มกดแล้วใส่วันที่วันนี้ · ไม่มีวันแผน
   box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px"><b>VO No.</b> <span style="background:#fff;border:1px solid var(--border);border-radius:5px;padding:2px 8px">${row.version||'— (กรอกที่ช่อง Version ใน Work Plan)'}</span>
       <span style="flex:1;color:#b45309;font-size:11px">${warn}</span>
-      <button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voAdd('Negotiate')">＋ เจรจาครั้งถัดไป</button>
-      <button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voAdd('Approve')">＋ ส่งอนุมัติ</button></div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:5px 8px;border-radius:6px;background:${closeRow?'#dcfce7':'#fff'};border:1px dashed ${closeRow?'#86efac':'var(--border)'};font-size:12px">
-      ${closeRow ? `<span style="flex:1;color:#15803d;font-weight:600">☑️ จบที่ Review — ไม่ต้องเจรจา/อนุมัติ (ซ่อนในหน้าสรุปงาน VO)</span><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voSetClose('${row.parentTaskId}',false)">↩ ยกเลิก</button>`
-        : `<span style="flex:1;color:var(--text3)">VO นี้ทีม BOQ ทำแค่ Review ไม่ต้องเจรจา/อนุมัติ?</span><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voSetClose('${row.parentTaskId}',true)">☑️ จบที่ Review</button>`}</div>
-    <div style="display:grid;grid-template-columns:96px 1fr 1fr 118px 22px;gap:4px;font-size:10.5px;color:var(--text3);padding:0 2px"><span>ขั้น</span><span>วันนัด</span><span>วันที่คุยจริง</span><span>ผล</span><span></span></div>
+      ${closeRow?`<span style="color:#15803d;font-weight:600;font-size:11.5px">${voState(all).lbl} · ${closeRow.ad?fmt(new Date(closeRow.ad+'T00:00:00')):''}</span>`:''}</div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px;padding:5px 8px;border-radius:6px;background:#fff;border:1px dashed var(--border);font-size:12px">
+      <label style="display:flex;align-items:center;gap:4px;margin:0;flex:none;white-space:nowrap;font-size:12px;color:var(--text2)"><input type="checkbox" checked disabled> 1. Estimate+QA</label>
+      <label style="display:flex;align-items:center;gap:4px;margin:0;flex:none;white-space:nowrap;font-size:12px"><input type="checkbox" id="mVoP2" ${hasN||hasA?'checked':''} onchange="voProcToggle()"> 2. ต่อรอง ผรม.</label>
+      <label style="display:flex;align-items:center;gap:4px;margin:0;flex:none;white-space:nowrap;font-size:12px"><input type="checkbox" id="mVoP3" ${hasA?'checked':''} onchange="voProcToggle()"> 3. Present Owner</label>
+      <span style="flex:1"></span>
+      <button type="button" id="mVoBtnN" class="btn btn2" style="padding:2px 9px;font-size:11.5px" onclick="voAdd('Negotiate')">🤝 ต่อรอง ผรม.</button>
+      <button type="button" id="mVoBtnA" class="btn btn2" style="padding:2px 9px;font-size:11.5px" onclick="voAdd('Approve')">✅ Present Owner</button></div>
+    <div id="mVoHead" style="display:grid;grid-template-columns:130px 140px 1fr 22px;gap:4px;font-size:10.5px;color:var(--text3);padding:0 2px"><span>ขั้น</span><span>วันที่</span><span>ผล</span><span></span></div>
     <div id="mVoRows" style="display:flex;flex-direction:column;gap:4px"></div>
-    <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><small id="mVoHint" style="flex:1;color:var(--text3);font-size:11px">${list.length?'':'ยังไม่มีการติดตามผล — ส่วนใหญ่ทีม BOQ จบที่ Review VO (Step ด้านบน)'}</small>
-      <button type="button" class="btn" style="padding:3px 10px;font-size:12px" onclick="voSave()">💾 บันทึกติดตามผล VO</button></div>`;
+    <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><small id="mVoHint" style="flex:1;color:var(--text3);font-size:11px"></small>
+      <button type="button" class="btn" style="padding:3px 10px;font-size:12px" onclick="voSave()">💾 บันทึก</button></div>`;
   list.forEach(v=>voAdd(v.stage, v));
+  voProcToggle(true);
+}
+// build .165: ติ๊กขั้นตอน 2/3 → แสดงปุ่ม · เอาติ๊กออก = ลบครั้งที่ยังไม่บันทึกของขั้นนั้น
+function voProcToggle(init){
+  const p2=document.getElementById('mVoP2'), p3=document.getElementById('mVoP3'); if(!p2||!p3) return;
+  if(p3.checked) p2.checked=true;
+  const rows=[...document.querySelectorAll('#mVoRows .vo-row')];
+  if(!init){
+    [['Negotiate',p2],['Approve',p3]].forEach(([stg,cb])=>{ if(cb.checked) return;
+      const rs=rows.filter(r=>r.dataset.stage===stg); if(!rs.length) return;
+      if(confirm(`เอาขั้น "${VO_STAGE[stg]}" ออก? (${rs.length} ครั้งที่บันทึกไว้จะถูกลบเมื่อกดบันทึก)`)) rs.forEach(r=>r.remove()); else cb.checked=true; });
+    if(p3.checked) p2.checked=true;
+  }
+  const b2=document.getElementById('mVoBtnN'), b3=document.getElementById('mVoBtnA');
+  if(b2) b2.style.display=p2.checked?'':'none'; if(b3) b3.style.display=p3.checked?'':'none';
+  const n=document.querySelectorAll('#mVoRows .vo-row').length, h=document.getElementById('mVoHead'), hint=document.getElementById('mVoHint');
+  if(h) h.style.display=n?'grid':'none';
+  if(hint) hint.textContent = !p2.checked ? 'ทำแค่ Estimate+QA — ทุกคนปิดงานครบ = จบงาน VO' : 'จบทุกขั้นแล้วกด "✓ ปิด Step" ด้านล่าง';
+}
+function voPendingProc(){ const p2=document.getElementById('mVoP2'); return !!(_voEdit && document.getElementById('mVoField')?.style.display!=='none' && p2 && p2.checked); }
+function voSaveIfOpen(row){
+  if(!_voEdit || _voEdit.row!==row || _voEdit.boxId!=='mVoBox') return;
+  const n=document.querySelectorAll('#mVoRows .vo-row').length; if(!n && !_voEdit.orig.length) return;
+  voSave(true);
 }
 function voAdd(stage, v){
   const wrap=document.getElementById('mVoRows'); if(!wrap) return;
-  if(!v){ const n=[...wrap.querySelectorAll('.vo-row')].filter(r=>r.dataset.stage===stage).length; v={id:'',stage,round:n+1,pd:localISO(new Date()),ad:'',result:'',note:''}; }
+  const isNew=!v;
+  if(!v){ const n=[...wrap.querySelectorAll('.vo-row')].filter(r=>r.dataset.stage===stage).length; v={id:'',stage,round:n+1,pd:'',ad:localISO(new Date()),result:'',note:''}; } // build .165: กดแล้วใส่วันนี้
   const d=document.createElement('div'); d.className='vo-row'; d.dataset.id=v.id||''; d.dataset.stage=stage; d.dataset.round=v.round;
   const col = stage==='Approve' ? '#16a34a' : '#0891b2';
-  d.innerHTML=`<div style="display:grid;grid-template-columns:96px 1fr 1fr 118px 22px;gap:4px;align-items:center">
-      <span style="font-size:12px;font-weight:600"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col};margin-right:4px"></span>${stage==='Approve'?'อนุมัติ':'เจรจา'} #${v.round}</span>
-      <input type="date" data-k="pd" value="${v.pd||''}" style="min-width:0;padding:3px 5px;font-size:12px">
-      <input type="date" data-k="ad" value="${v.ad||''}" style="min-width:0;padding:3px 5px;font-size:12px">
+  d.innerHTML=`<div style="display:grid;grid-template-columns:130px 140px 1fr 22px;gap:4px;align-items:center">
+      <span style="font-size:12px;font-weight:600"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col};margin-right:4px"></span>${VO_STAGE[stage]} #${v.round}</span>
+      <input type="hidden" data-k="pd" value="${v.pd||''}">
+      <input type="date" data-k="ad" value="${v.ad||v.pd||''}" style="min-width:0;padding:3px 5px;font-size:12px">
       <select data-k="result" style="padding:3px 4px;font-size:12px">${VO_RESULTS.map(r=>`<option value="${r}" ${r===v.result?'selected':''}>${r||'— ผล —'}</option>`).join('')}</select>
-      <button type="button" title="ลบครั้งนี้" onclick="this.closest('.vo-row').remove()" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-size:13px">✕</button></div>
+      <button type="button" title="ลบครั้งนี้" onclick="this.closest('.vo-row').remove();voProcToggle(true)" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-size:13px">✕</button></div>
     ${(v.id && /ไม่ผ่าน/.test(v.result||'')) ? `<div style="text-align:right;margin-top:2px"><button type="button" class="btn btn2" style="padding:2px 8px;font-size:11.5px" onclick="voRevise('${_voEdit?_voEdit.row.parentTaskId:''}','${stage}',${v.round})" title="สร้างงานแก้ไข (Version Rev.n) ไปหน้า Commit Check">🔁 ส่งแก้ไข (Revise) ไป Commit Check</button></div>`:''}
     <input data-k="note" placeholder="หมายเหตุ เช่น ผู้รับเหมาขอลด 5%, Owner ให้แก้รายการ 3" value="${String(v.note||'').replace(/"/g,'&quot;')}" style="width:100%;margin-top:2px;padding:3px 6px;font-size:11.5px">`;
   wrap.appendChild(d);
+  if(isNew) voProcToggle(true);
 }
-async function voSave(){
-  if(!_voEdit) return;
+async function voSave(quiet){
+  if(!_voEdit) return; const E=_voEdit;
   const row=_voEdit.row, list=[...document.querySelectorAll('#mVoRows .vo-row')].map(r=>{ const g=k=>r.querySelector(`[data-k=${k}]`)?.value||'';
     return { id:r.dataset.id||'', task:String(row.parentTaskId), stage:r.dataset.stage, round:Number(r.dataset.round)||1, pd:g('pd'), ad:g('ad'), result:g('result'), note:g('note').trim() }; });
-  if(!LIVE_MODE){ _voByTask[row.parentTaskId]=voSort([...list, ...(_voByTask[row.parentTaskId]||[]).filter(v=>v.stage==='Close')]); renderRows(); toastMsg('📨 บันทึกแล้ว (โหมดตัวอย่าง)'); return; }
+  if(!LIVE_MODE){ _voByTask[row.parentTaskId]=voSort([...list, ...(_voByTask[row.parentTaskId]||[]).filter(v=>v.stage==='Close')]); renderRows(); if(!quiet) toastMsg('📨 บันทึกแล้ว (โหมดตัวอย่าง)'); return; }
   if(!(await voResolveList())){ toastMsg('⚠️ ยังไม่พบ list "BOQ VO Followup" ใน SharePoint'); return; }
   const base=`/sites/${SITE_ID}/lists/${VO_LIST}/items`; let fail=0;
   const pjName = row.projName || (DATA[cur?.pi]||{}).name || '';
@@ -6037,12 +6075,12 @@ async function voSave(){
     }catch(e){ fail++; console.warn('[VO] save',e); }
   }
   const keep=new Set(list.map(v=>v.id).filter(Boolean));
-  for(const o of _voEdit.orig){ if(o.id && !keep.has(o.id)){ try{ await graphFetch(`${base}/${o.id}`,{method:'DELETE'}); }catch(e){ fail++; } } }
+  for(const o of E.orig){ if(o.id && !keep.has(o.id)){ try{ await graphFetch(`${base}/${o.id}`,{method:'DELETE'}); }catch(e){ fail++; } } }
   const _cl=(_voByTask[row.parentTaskId]||[]).filter(v=>v.stage==='Close');
-  _voByTask[row.parentTaskId]=voSort([...list, ..._cl]); _voEdit.orig=list.map(v=>({...v}));
+  _voByTask[row.parentTaskId]=voSort([...list, ..._cl]); E.orig=list.map(v=>({...v}));
   document.querySelectorAll('#mVoRows .vo-row').forEach((r,i)=>{ if(list[i]) r.dataset.id=list[i].id; });
   renderRows(); if(document.getElementById('pgVo')?.classList.contains('on')) renderVoSummary();
-  toastMsg(fail?`⚠️ บันทึกติดตามผล VO ไม่สำเร็จ ${fail} รายการ (ดู Console)`:`✓ บันทึกติดตามผล VO แล้ว (${list.length} ครั้ง)`);
+  if(fail || !quiet) toastMsg(fail?`⚠️ บันทึกขั้นตอน VO ไม่สำเร็จ ${fail} รายการ (ดู Console)`:`✓ บันทึกขั้นตอน VO แล้ว (${list.length} ครั้ง)`);
 }
 // build .154: คนที่ต้องไปเจรจา/อนุมัติ = ผู้ทำงานนั้น (Assignee ใน Work Plan · ถ้าไม่มี ใช้ผู้ทำ/ผู้ร่วมทีมของ Step)
 function voPeople(task){
@@ -6079,7 +6117,7 @@ function voMeetingsBlock(namesSet){
     <div style="padding:8px 12px;font-weight:700;font-size:13px">📨 นัดเจรจา / อนุมัติ VO <span style="font-weight:400;color:var(--text3);font-size:12px">· ${list.length} นัด · นับเป็นงาน 1 วันของผู้ทำ</span></div>
     <table style="width:100%;border-collapse:collapse;font-size:12.5px">${list.map(m=>`<tr style="border-top:1px solid #f1f5f9;cursor:pointer" onclick="voSumEdit('${m.task}')">
       <td style="padding:5px 12px;white-space:nowrap;font-weight:600;color:${m.date<localISO(new Date())?'#b91c1c':'var(--primary-dk)'}">${fmt(new Date(m.date+'T00:00:00'))}</td>
-      <td style="padding:5px 8px">${m.v.stage==='Approve'?'✅ อนุมัติ':'🤝 เจรจา'} #${m.v.round}</td>
+      <td style="padding:5px 8px">${m.v.stage==='Approve'?'✅ Present Owner':'🤝 ต่อรอง ผรม.'} #${m.v.round}</td>
       <td style="padding:5px 8px">${esc(m.proj)} · ${esc(m.pkg)} · <b>${esc(m.ver)}</b></td>
       <td style="padding:5px 8px;color:var(--text3)">${esc(m.people.join(', '))}</td>
       <td style="padding:5px 8px;color:var(--text2)">${esc(m.v.note||'')}</td></tr>`).join('')}</table></div>`;
@@ -6346,50 +6384,92 @@ function saOpenParts(row, st){
   const box=document.getElementById('mParts'), hint=document.getElementById('mPartsHint'), modal=document.getElementById('mStepModal');
   if(!box) return;
   _saEdit = { row, st, orig:(st.parts||[]).map(p=>({...p})) };
-  const list = (st.parts||[]).map(p=>({...p}));
+  let list = (st.parts||[]).map(p=>({...p}));
+  // build .165: ยังไม่ได้แบ่ง → สร้างรายคนจากคนที่ PCM Assign ไว้ (ผู้ทำ + ผู้ร่วมทีม) ให้อัตโนมัติ
+  if(!list.length){
+    const who=document.getElementById('mWho')?.value, co=[...document.querySelectorAll('#mCoAssign input:checked')].map(c=>c.dataset.name);
+    const ps=document.getElementById('mPlanStart')?.value||'', pe=document.getElementById('mPlanEnd')?.value||'';
+    const as=document.getElementById('mStart')?.value||'', ae=document.getElementById('mDate')?.value||'';
+    list=[...new Set([who,...co].filter(n=>n && n!=='-'))].map(n=>({id:'',who:n,scope:'',ps,pe,as,ae:ae,hrs:0,note:''}));
+  }
   box.innerHTML=''; list.forEach(p=>saAddPart(p));
   _saPlanPrev = { ps: document.getElementById('mPlanStart')?.value||'', pe: document.getElementById('mPlanEnd')?.value||'' };
   if(modal) modal.style.maxWidth = '660px';
   if(hint) hint.textContent = !LIVE_MODE ? 'โหมดตัวอย่าง — ยังไม่บันทึกลง SharePoint'
     : (_saResolved && !SA_LIST) ? '⚠️ ยังไม่พบ list "BOQ Step Assignment" ใน SharePoint — สร้าง list ก่อนจึงจะบันทึกได้'
-    : list.length ? 'ชื่อในตารางนี้ถูกนับเป็นผู้ร่วมทีมด้วย · เว้นว่างวันจบจริง = ยังทำอยู่' : 'ยังไม่ได้แบ่ง — กด "＋ เพิ่มคน" ถ้าทำหลายคนแยกพื้นที่/วัน';
+    : list.length ? '' : 'ยังไม่มีผู้ทำ — กด "＋ เพิ่มคน"';
 }
 function saAddPart(p){
   const box=document.getElementById('mParts'); if(!box || !_saEdit) return;
-  const row=_saEdit.row, st=_saEdit.st;
+  const row=_saEdit.row, st=_saEdit.st, manual=!p;
   if(!p){
-    const ps=toISO(addD(T0,st.start)), pe=toISO(addD(T0,st.start+Math.max(st.dur-1,0)));
-    const used=[...box.querySelectorAll('[data-k=who]')].map(x=>x.value);
-    const cand=[document.getElementById('mWho')?.value, ...[...document.querySelectorAll('#mCoAssign input:checked')].map(c=>c.dataset.name)].find(n=>n && !used.includes(n)) || '';
-    p={id:'', who:cand, scope:'', ps, pe, as:'', ae:'', hrs:0, note:''};
+    const ps=document.getElementById('mPlanStart')?.value||toISO(addD(T0,st.start)), pe=document.getElementById('mPlanEnd')?.value||toISO(addD(T0,st.start+Math.max(st.dur-1,0)));
+    p={id:'', who:'', scope:'', ps, pe, as:'', ae:'', hrs:0, note:''};
   }
   const names=saPeopleOptions(row); if(p.who && !names.includes(p.who)) names.unshift(p.who);
-  // build .141: ชั่วโมงสะสม = ค่าที่มากกว่าระหว่าง Hours ใน list กับที่รวมได้จากประวัติ (ชั่วโมงที่กรอกก่อนแบ่งงานรายคนจะไม่หาย)
   if(p.who){ const accN = hrsByPerson(st && st.notes)[p.who] || 0; p.hrs = Math.max(Number(p.hrs)||0, accN); }
+  const q=v=>String(v||'').replace(/"/g,'&quot;');
   const d=document.createElement('div'); d.className='sa-card'; d.dataset.id=p.id||''; d.dataset.hrs=p.hrs||0;
+  // build .165: ไม่มีวันแผนรายคน (ใช้แผนของ Step) · ปุ่มเริ่ม/ปิดงานใส่วันที่วันนี้ให้เอง · ปุ่มบันทึกของแต่ละคน
   d.innerHTML=`<div style="display:flex;gap:6px;align-items:center">
       <select data-k="who" style="width:110px" onchange="renderHrsInputs()"><option value="">— คน —</option>${names.map(n=>`<option ${n===p.who?'selected':''}>${n}</option>`).join('')}</select>
-      <input data-k="scope" placeholder="พื้นที่/ขอบเขต เช่น ชั้น 1–5, อาคาร B" value="${String(p.scope||'').replace(/"/g,'&quot;')}" style="flex:1;min-width:0">
-      <button type="button" class="btn btn2" style="padding:2px 8px;font-size:12px;color:#b91c1c" title="ลบคนนี้" onclick="this.closest('.sa-card').remove();renderHrsInputs()">✕</button></div>
-    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:5px;font-size:11px;color:var(--text2)">
-      <div>📅 แผน<div style="display:flex;gap:3px;align-items:center"><input type="date" data-k="ps" value="${p.ps||''}" style="flex:1;min-width:0;width:auto">–<input type="date" data-k="pe" value="${p.pe||''}" style="flex:1;min-width:0;width:auto"></div></div>
-      <div>▶ จริง (เริ่ม–จบ · จบว่าง = ยังทำอยู่)${p.hrs?` · สะสม ${p.hrs} ชม.`:''}<div style="display:flex;gap:3px;align-items:center"><input type="date" data-k="as" value="${p.as||''}" style="flex:1;min-width:0;width:auto">–<input type="date" data-k="ae" value="${p.ae||''}" style="flex:1;min-width:0;width:auto"></div></div></div>`;
-  box.appendChild(d);
-  if(arguments.length===0 || !arguments[0]) renderHrsInputs();
+      <input data-k="scope" placeholder="พื้นที่/ขอบเขต (ถ้ามี) เช่น ชั้น 1–5" value="${q(p.scope)}" style="flex:1;min-width:0">
+      <button type="button" class="btn btn2" style="padding:2px 8px;font-size:12px;color:#b91c1c" title="เอาคนนี้ออก" onclick="this.closest('.sa-card').remove();renderHrsInputs()">✕</button></div>
+    <input type="hidden" data-k="ps" value="${p.ps||''}"><input type="hidden" data-k="pe" value="${p.pe||''}">
+    <div style="display:flex;gap:6px;align-items:center;margin-top:5px;font-size:12px;flex-wrap:wrap">
+      <span class="sa-st" style="display:flex;gap:5px;align-items:center;flex:1;min-width:0;flex-wrap:wrap">
+        <span data-v="as">▶ เริ่ม <input type="date" data-k="as" value="${p.as||''}" style="width:auto"></span>
+        <span data-v="ae">✓ จบ <input type="date" data-k="ae" value="${p.ae||''}" style="width:auto"></span>
+        <span data-v="none" style="color:var(--text3)">ยังไม่เริ่ม</span></span>
+      <button type="button" class="btn" data-b="start" style="padding:3px 10px;font-size:12px;background:#16a34a;border-color:#16a34a" onclick="saPartAct(this,'start')">▶ เริ่มงาน</button>
+      <button type="button" class="btn" data-b="end" style="padding:3px 10px;font-size:12px" onclick="saPartAct(this,'end')">✓ ปิดงาน</button>
+      <button type="button" class="btn btn2" data-b="undo" style="padding:3px 8px;font-size:11.5px" onclick="saPartAct(this,'undo')" title="ยกเลิกการปิดงานของคนนี้">↩</button>
+      <button type="button" class="btn btn2" style="padding:3px 10px;font-size:12px" onclick="saPartSave(this)">💾 บันทึก</button></div>`;
+  box.appendChild(d); saCardState(d);
+  if(manual) renderHrsInputs();
+}
+// build .165: แสดงสถานะ/ปุ่มของแต่ละคนตามวันที่ที่มี
+function saCardState(c){
+  const as=c.querySelector('[data-k=as]').value, ae=c.querySelector('[data-k=ae]').value;
+  const vis=(sel,on)=>{ const e=c.querySelector(sel); if(e) e.style.display=on?'':'none'; };
+  vis('[data-v=as]',!!as); vis('[data-v=ae]',!!ae); vis('[data-v=none]',!as&&!ae);
+  vis('[data-b=start]',!as&&!ae); vis('[data-b=end]',!ae); vis('[data-b=undo]',!!ae);
+  c.style.borderColor = ae ? '#86efac' : as ? '#93c5fd' : '';
+}
+function saPartAct(btn, act){
+  const c=btn.closest('.sa-card'); if(!c) return;
+  if(!c.querySelector('[data-k=who]').value){ toastMsg('⚠️ เลือกชื่อคนก่อน'); return; }
+  const as=c.querySelector('[data-k=as]'), ae=c.querySelector('[data-k=ae]'), t=localISO(new Date());
+  if(act==='start'){ as.value=t; }
+  else if(act==='end'){ ae.value=t; if(!as.value) as.value=t; }
+  else if(act==='undo'){ ae.value=''; }
+  saCardState(c);
+}
+// ปุ่ม 💾 ของแต่ละคน: ทุกคนปิดครบ (และ VO ไม่มีขั้นต่อรอง/Present Owner ค้าง) → ปิด Step ให้เอง
+async function saPartSave(btn){
+  if(!cur) return;
+  const parts=saCollectParts();
+  const row=DATA[cur.pi].pkgs[cur.ki].rows[cur.ri];
+  const allDone = parts.length && parts.every(p=>p.ae);
+  if(allDone && !row.closed[cur.s]){
+    if(voPendingProc()){ toastMsg('✓ บันทึกแล้ว · VO นี้ยังมีขั้นต่อรอง ผรม./Present Owner — จบแล้วกด "✓ ปิด Step"'); return saveOnly(); }
+    _saFocus=''; return saveClose();
+  }
+  return saveOnly();
 }
 // build .140: โหมดเฉพาะคน (เปิดจากหน้างานของฉัน) — เห็น/แก้เฉพาะแถวของตัวเอง ซ่อนผู้ร่วมทีมและวันเริ่ม/ปิดของทั้ง Step
 let _saFocus = '';
 function saApplyFocus(who, row, st){
-  const hasPart = !!(who && st.parts && st.parts.some(p=>p.who===who));
+  const hasPart = !!(who && ((st.parts && st.parts.some(p=>p.who===who)) || [...document.querySelectorAll('#mParts [data-k=who]')].some(x=>x.value===who))); // build .165: รวมรายคนที่สร้างอัตโนมัติ
   _saFocus = hasPart ? who : '';
   const show = (id, v) => { const e=document.getElementById(id); if(e) e.style.display = v ? '' : 'none'; };
   const stepDates = document.getElementById('mStart')?.closest('.frow');
-  if(stepDates) stepDates.style.display = _saFocus ? 'none' : '';
-  show('mCoAssignField', !_saFocus);
-  document.querySelectorAll('#mParts .sa-card').forEach(c=>{ const w=c.querySelector('[data-k=who]')?.value; c.style.display = (!_saFocus || w===_saFocus) ? '' : 'none'; if(_saFocus && w===_saFocus){ const sel=c.querySelector('[data-k=who]'); if(sel) sel.disabled=true; } });
+  if(stepDates) stepDates.style.display = 'none'; // build .165: วันเริ่ม/ปิดของ Step มาจากรายคนเสมอ
+  show('mCoAssignField', false);
+  document.querySelectorAll('#mParts .sa-card').forEach(c=>{ const w=c.querySelector('[data-k=who]')?.value; c.style.display = (!_saFocus || w===_saFocus) ? '' : 'none'; if(_saFocus && w===_saFocus){ const sel=c.querySelector('[data-k=who]'); if(sel) sel.disabled=true; } const x=c.querySelector('button[title="เอาคนนี้ออก"]'); if(x) x.style.display=_saFocus?'none':''; });
   const addBtn = document.querySelector('#mPartsField button'); if(addBtn) addBtn.style.display = _saFocus ? 'none' : '';
   const hint = document.getElementById('mPartsHint');
-  if(hint && _saFocus) hint.innerHTML = `แสดงเฉพาะส่วนของ <b>${_saFocus}</b> · กรอกวันจบจริงแล้วกด "✓ ปิดงานของฉัน" · <a href="#" onclick="saApplyFocus('', DATA[cur.pi].pkgs[cur.ki].rows[cur.ri], DATA[cur.pi].pkgs[cur.ki].rows[cur.ri].steps.find(x=>x.s===cur.s));renderHrsInputs();return false">ดูทุกคน</a>`;
+  if(hint && _saFocus) hint.innerHTML = `แสดงเฉพาะส่วนของ <b>${_saFocus}</b> · กด ▶ เริ่มงาน / ✓ ปิดงาน แล้วกด 💾 บันทึก · <a href="#" onclick="saApplyFocus('', DATA[cur.pi].pkgs[cur.ki].rows[cur.ri], DATA[cur.pi].pkgs[cur.ki].rows[cur.ri].steps.find(x=>x.s===cur.s));renderHrsInputs();return false">ดูทุกคน</a>`;
   const btnC = document.getElementById('btnCloseStep');
   if(btnC) btnC.textContent = _saFocus ? '✓ ปิดงานของฉัน' : '✓ ปิด Step';
   if(!_saFocus) document.querySelectorAll('#mParts [data-k=who]').forEach(s=>s.disabled=false);
@@ -6429,22 +6509,26 @@ function saCollectParts(){
 // ใช้ข้อมูลรายคนเติมช่องของ Step (ผู้ร่วมทีม · วันเริ่มจริง · วันปิด) ก่อน applyCommon อ่านค่า
 function saFillStepFromParts(parts, closing){
   if(!parts.length) return;
-  const who=document.getElementById('mWho')?.value;
   const names=new Set(parts.map(p=>p.who));
-  document.querySelectorAll('#mCoAssign input[type=checkbox]').forEach(cb=>{ if(names.has(cb.dataset.name) && cb.dataset.name!==who) cb.checked=true; });
+  // build .165: ผู้ทำหลัก = คนแรกในรายคน (ถ้าคนเดิมถูกเอาออก) · ผู้ร่วมทีม = คนในรายคนเท่านั้น
+  const sel=document.getElementById('mWho');
+  if(sel && !names.has(sel.value)){ const n0=parts[0].who; if(![...sel.options].some(o=>o.value===n0)){ const o=document.createElement('option'); o.text=o.value=n0; sel.appendChild(o); } sel.value=n0; }
+  const who=sel?.value;
+  document.querySelectorAll('#mCoAssign input[type=checkbox]').forEach(cb=>{ cb.checked = names.has(cb.dataset.name) && cb.dataset.name!==who; });
   // คนที่ไม่อยู่ใน pool ของทีม → เพิ่ม checkbox ซ่อนไว้ให้ applyCommon เก็บเป็นผู้ร่วมทีมด้วย
   const wrap=document.getElementById('mCoAssign');
   names.forEach(n=>{ if(n!==who && wrap && !wrap.querySelector(`input[data-name="${CSS.escape(n)}"]`)){ const l=document.createElement('label'); l.style.display='none'; l.innerHTML=`<input type="checkbox" checked data-name="${n}">`; wrap.appendChild(l); } });
   const ms=document.getElementById('mStart'), md=document.getElementById('mDate');
   // build .145: วันเริ่มจริงของ Step = วันของคนที่เริ่มเร็วที่สุดเสมอ (ช่องว่าง หรือกรอกไว้ช้ากว่า → แทนด้วยวันที่เร็วสุด)
   const starts=parts.map(p=>p.as).filter(Boolean).sort();
-  if(ms && starts.length && (!ms.value || starts[0] < ms.value)) ms.value=starts[0];
+  if(ms) ms.value = starts[0] || ''; // build .165: ช่องนี้ซ่อนแล้ว → ตามรายคนเสมอ
   // คนสุดท้ายปิดครบ → วันปิด Step = วันจบของคนที่จบช้าที่สุด
   const allDone = parts.every(p=>p.ae);
   const lastEnd = allDone ? parts.map(p=>p.ae).sort().pop() : '';
-  if(md && allDone && (!md.value || lastEnd > md.value)) md.value=lastEnd;
+  if(md) md.value = allDone ? lastEnd : '';
 }
 async function saSaveParts(row, stepNum, parts, pj, origIn){
+  { const _st=row.steps.find(x=>x.s===stepNum); if(_st) _st.parts=parts.slice().sort((a,b)=>(a.ps||'').localeCompare(b.ps||'')); } // build .165: จำในหน้าเสมอ (แม้ยังบันทึก list ไม่ได้)
   if(!LIVE_MODE || (!_saEdit && !origIn)) return;
   const orig = origIn || _saEdit.orig || [];
   if(!parts.length && !orig.length) return;
@@ -6501,7 +6585,7 @@ function renderHrsInputs(){
   const who=document.getElementById('mWho').value;
   const co=[...document.querySelectorAll('#mCoAssign input[type=checkbox]:checked')].map(c=>c.dataset.name);
   const partNames=[...document.querySelectorAll('#mParts [data-k=who]')].map(x=>x.value); // build .137
-  const names = _saFocus ? [_saFocus] : [...new Set([who,...co,...partNames].filter(Boolean))];
+  const names = _saFocus ? [_saFocus] : [...new Set((partNames.filter(Boolean).length ? partNames : [who,...co]).filter(Boolean))]; // build .165
   const acc=hrsByPerson(st&&st.notes);
   wrap.innerHTML=names.map((n,i)=>`<div style="display:flex;align-items:center;gap:6px">
     <span style="min-width:62px;font-size:12.5px;font-weight:${i===0?600:400}">${n}</span>
@@ -6795,6 +6879,7 @@ async function saveOnly(){
   const stepNum=cur.s;
   const _saParts = saCollectParts(); saFillStepFromParts(_saParts, false);
   applyCommon(row,row.steps.find(x=>x.s===cur.s));
+  voSaveIfOpen(row); // build .165
   closeModal();renderRows(); saRefreshMyWork();
   // ตอนนี้ sync ได้ทุกแถวแล้ว รวมถึงแถว "⚠ ประมาณการ" (ถ้ายังไม่มี Step จริงใน SharePoint จะถูกสร้างให้อัตโนมัติ
   // ก่อน sync — ดู syncStepToGraph/backfillStepTrackingRow)
@@ -6818,8 +6903,14 @@ async function saveClose(){
   const row=DATA[cur.pi].pkgs[cur.ki].rows[cur.ri];
   const st=row.steps.find(x=>x.s===cur.s);
   const stepNum=cur.s;
+  // build .165: กด ✓ ปิด Step เอง ขณะที่ยังมีคนไม่ปิดงาน → ปิดให้ทุกคนวันนี้ (ถามก่อน)
+  { const open=[...document.querySelectorAll('#mParts .sa-card')].filter(c=>c.querySelector('[data-k=who]')?.value && !c.querySelector('[data-k=ae]').value);
+    if(open.length){ if(!confirm(`ยังไม่ปิดงาน: ${open.map(c=>c.querySelector('[data-k=who]').value).join(', ')}\nปิด Step และใส่วันจบ = วันนี้ ให้ทุกคน?`)) return;
+      open.forEach(c=>{ const t=localISO(new Date()); c.querySelector('[data-k=ae]').value=t; const a=c.querySelector('[data-k=as]'); if(!a.value) a.value=t; }); }
+    if(!document.querySelectorAll('#mParts .sa-card').length){ const t=localISO(new Date()); const md=document.getElementById('mDate'), ms=document.getElementById('mStart'); if(!md.value) md.value=t; if(!ms.value) ms.value=md.value; } }
   const _saParts = saCollectParts(); saFillStepFromParts(_saParts, true);
   applyCommon(row,st);
+  voSaveIfOpen(row); // build .165
   const dv=document.getElementById('mDate').value;
   if(!dv){toastMsg('⚠️ ใส่วันที่ปิดจบงานก่อน');return}
   const endDay=Math.round((new Date(dv)-T0)/864e5);
@@ -6827,6 +6918,7 @@ async function saveClose(){
   if(cur.s>=row.inprog)row.inprog=cur.s+1;
   closeModal();renderRows(); saRefreshMyWork();
   toastMsg(LIVE_MODE? '✓ ปิด step แล้ว · กำลังบันทึกลง SharePoint...' : '✓ ปิด step แล้ว · บันทึกลง SharePoint');
+  if(isVoRow(row) && row.parentTaskId && stepNum===Math.max(...row.steps.map(x=>x.s))) voSetClose(row.parentTaskId, true, true).then(()=>{ renderRows(); }); // build .165: ปิด Step สุดท้ายของ VO = จบงาน VO
   const _pj=DATA[cur.pi], _pk=DATA[cur.pi].pkgs[cur.ki];
   await syncStepToGraph(row, stepNum, _pj, _pk);
   await saSaveParts(row, stepNum, _saParts, _pj);
@@ -6844,6 +6936,7 @@ async function reopenStep(){
     else if(row.astart[st.s]!==undefined) inprog=Math.max(inprog, st.s);
   });
   row.inprog=inprog;
+  if(isVoRow(row) && row.parentTaskId) voSetClose(row.parentTaskId, false, true); // build .165
   closeModal(); renderRows();
   toastMsg(LIVE_MODE? '🔓 ยกเลิกการปิด Step แล้ว · กำลัง sync SharePoint...' : '🔓 ยกเลิกการปิด Step แล้ว');
   if(LIVE_MODE && row.itemIds && row.itemIds[stepNum]){
@@ -8512,6 +8605,11 @@ function exBuildRows(){
       status, due, done, doneAt, excluded, result, lateDays, hist,
       ver: f.Version || '', isRev: isRevisionVersion(f.Version, svc), // build .159: งานแก้ไข (Revise) ไม่นับเป็นงานใหม่
       usedDays: startById[id] ? Math.max(1, Math.round(((doneAt||today) - startById[id])/DAY) + 1) : null,
+      // build .164: ประเภทงาน (B = งาน BOQ / P = ช่วย Post) + ช่วงที่ทำงาน (ใช้หาว่างานช่วย Post ซ้อนกับงาน BOQ ไหม)
+      kind: wmKind(svc),
+      wStart: startById[id] || d0(f.Start_x0020_Date||f.StartDate) || null,
+      wEnd: doneAt || d0(f.Finish_x0020_Date||f.FinishDate) || d0(f.CommittedFinish) || (startById[id] ? today : null),
+      planDays: (()=>{ const a=d0(f.Start_x0020_Date||f.StartDate), z=d0(f.Finish_x0020_Date||f.FinishDate); return a&&z ? Math.max(1, Math.round((z-a)/DAY)+1) : null; })(),
       committed: String(f.CommitStatus||'').trim().toLowerCase()==='committed',
       monthKey: due ? `${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,'0')}` : '' };
   });
@@ -8573,6 +8671,36 @@ function renderExec(){
     ${card('งานที่ถูกเลื่อนวัน', S.postponed, S.postponed?`เลื่อนเฉลี่ย ${S.avgPost.toFixed(1)} วัน/งาน`:'', '#b45309')}
     ${card('งานแก้ไข (Revise)', S.revs.length, S.revs.length?`ใช้ทำรวม ${S.revDays} วัน${S.revLate?` · เลยกำหนด ${S.revLate}`:''} · ไม่นับในงานทั้งหมด`:'ไม่นับในงานทั้งหมด', '#7c2d12')}
   </div>`;
+  // build .164: สัดส่วนงาน Team BOQ vs งานช่วย Team Post + ผลกระทบต่องานหลัก
+  const postBox = (()=>{
+    const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    const live = inMonth.filter(r=>!r.excluded && !r.isRev);
+    const B = live.filter(r=>r.kind==='B'), Pp = live.filter(r=>r.kind==='P');
+    if(!Pp.length) return '';
+    const sb = exStats(B), sp = exStats(Pp);
+    const days = list => list.reduce((a,r)=>a+(r.usedDays||r.planDays||0),0);
+    const dB = days(B), dP = days(Pp), dT = dB+dP;
+    const pctN = Math.round(Pp.length/live.length*100), pctD = dT ? Math.round(dP/dT*100) : 0;
+    // ผลกระทบ: งาน BOQ ที่เลยกำหนด และผู้ทำมีงานช่วย Post ซ้อนช่วงเวลาเดียวกัน
+    const allP = rows.filter(r=>!r.excluded && r.kind==='P' && r.wStart && r.wEnd);
+    const lateB = B.filter(r=>r.result==='late'||r.result==='overdue');
+    const hit = lateB.map(r=>{
+      if(!r.wStart || !r.wEnd) return null;
+      const ov = allP.filter(p=>p.people.some(n=>r.people.includes(n)) && p.wStart<=r.wEnd && p.wEnd>=r.wStart);
+      return ov.length ? {r, ov} : null; }).filter(Boolean);
+    const td='padding:6px 8px;font-size:12.5px;border-bottom:1px solid var(--border);text-align:right';
+    const th='padding:6px 8px;font-size:11px;color:var(--text3);border-bottom:2px solid var(--border);text-align:right;white-space:nowrap';
+    const line=(lbl,st,list,d,col)=>`<tr><td style="${td};text-align:left;font-weight:700;color:${col}">${lbl}</td><td style="${td}">${list.length}</td><td style="${td}">${live.length?Math.round(list.length/live.length*100):0}%</td><td style="${td}">${d} วัน</td><td style="${td}">${dT?Math.round(d/dT*100):0}%</td><td style="${td};color:#15803d">${st.ontime||''}</td><td style="${td};color:#dc2626">${(st.late+st.overdue)||''}</td><td style="${td};font-weight:700">${st.pct==null?'—':st.pct+'%'}</td></tr>`;
+    const bar = `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 10px;background:#e2e8f0">
+      <div style="width:${100-pctD}%;background:var(--primary)" title="งาน BOQ ${100-pctD}% ของวันทำงาน"></div><div style="width:${pctD}%;background:#f59e0b" title="งานช่วย Post ${pctD}% ของวันทำงาน"></div></div>`;
+    return `<div class="ex-box" style="margin-top:12px"><div class="ex-h">🏗️ งาน Team BOQ เทียบ 🤝 งานที่ Team Post ขอให้ช่วย</div>
+      <div style="font-size:13px;color:var(--text2)">งานช่วย Post <b style="color:#b45309">${Pp.length} จาก ${live.length} งาน (${pctN}%)</b> · ใช้วันทำงาน <b style="color:#b45309">${pctD}%</b> ของทั้งหมด (${dP} จาก ${dT} วัน)</div>
+      ${bar}
+      <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${th};text-align:left">ประเภท</th><th style="${th}">งาน</th><th style="${th}">สัดส่วนงาน</th><th style="${th}">วันทำงาน</th><th style="${th}">สัดส่วนวัน</th><th style="${th}">ทัน</th><th style="${th}">เลย</th><th style="${th}">% ตรงเวลา</th></tr></thead>
+      <tbody>${line('🏗️ งาน Team BOQ', sb, B, dB, 'var(--primary)')}${line('🤝 งานช่วย Team Post', sp, Pp, dP, '#b45309')}</tbody></table>
+      <div style="margin-top:10px;font-size:12.5px"><b>ผลกระทบต่องานหลัก:</b> งาน BOQ ที่เลยกำหนด ${lateB.length} งาน · ในจำนวนนี้ <b style="color:${hit.length?'#dc2626':'#15803d'}">${hit.length} งาน</b> ผู้ทำมีงานช่วย Post ซ้อนในช่วงเดียวกัน${hit.length?`<ul style="margin:4px 0 0 18px;padding:0;font-size:12px;color:var(--text2)">${hit.slice(0,8).map(h=>`<li>${esc(h.r.proj)} · ${esc(h.r.pkg)} (${esc(h.r.people.join(', '))}) — ซ้อนกับ ${h.ov.slice(0,3).map(p=>esc(p.proj+' '+(p.ver||p.svc))).join(', ')}${h.ov.length>3?` +${h.ov.length-3}`:''}</li>`).join('')}</ul>`:''}</div>
+      <div style="font-size:10.5px;color:var(--text3);margin-top:6px">วันทำงาน = วันเริ่มจริงถึงวันปิด Step สุดท้าย (ยังไม่เริ่มใช้ Start–Finish ที่ Commit) · งานช่วย Post = VO, Cost Exercise/VE Post Services Stage, Check Progress, Payment Certificate, Negotiate with Contractor · ตัวเลขด้านบนของหน้า (งานทั้งหมด, % ส่งตรงเวลา) ยังรวมทั้ง 2 แบบ</div></div>`;
+  })();
   // ตารางสรุปแยกกลุ่ม
   const groupTable = (title, keyFn, keyLabel) => {
     const g = {};
@@ -8673,6 +8801,7 @@ function renderExec(){
     <div style="margin-bottom:10px"><div style="font-size:18px;font-weight:800">สรุปผลงานทีม BOQ · ${periodLbl}</div>
       <div style="font-size:12px;color:var(--text3)">นับจากงานที่ Due Date (วันที่ Post ขอส่ง) อยู่ใน${thisWord} · ข้อมูล ณ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})}</div></div>
     ${kpis}
+    ${postBox}
     <div class="ex-grid">${trendBox}${reasonBox}</div>
     <div style="margin-top:12px">${projBox}</div>
     <div class="ex-grid">${groupTable('แยกตามประเภทงาน (Service Type)', r=>r.svcGroup, 'ประเภทงาน')}${groupTable('แยกตามผู้สั่งงาน (Team Post)', r=>r.pic, 'ผู้สั่งงาน')}</div>
