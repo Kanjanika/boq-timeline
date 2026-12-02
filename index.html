@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.166</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.168</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -1378,6 +1378,10 @@ function getCompressWeights(serviceType, tmpl, sug, stepSplitRatios, offset){
 // STEP_TEMPLATES: สำเนาที่ใช้งานจริง (โหลดค่าที่ผู้ใช้แก้ไว้จาก localStorage ทับค่าเริ่มต้นถ้ามี — ดู loadStepTemplatesFromStorage)
 let STEP_TEMPLATES = JSON.parse(JSON.stringify(DEFAULT_STEP_TEMPLATES));
 // build .165: ชุด Step VO เดิม — ใช้กับงาน VO ที่ Commit ไว้ก่อน (มี S2/S3 อยู่แล้ว) ไม่ให้ Step หาย
+// build .168: คนตรวจ (QA) ของ Step VO นับภาระงานแค่วันสุดท้ายของแผน (วันส่ง) ไม่ใช่ทั้งช่วง Estimate
+function stepRangeFor(st, name){ const e=st.start+Math.max(st.dur,1); return (st.qaWho && name===st.qaWho && st.who!==name) ? {s:e-1, e} : {s:st.start, e}; }
+const isQaScope = sc => /QA|ตรวจ/i.test(String(sc||''));
+function voQaFor(row){ const t=String(row&&row.team||''); const k=['Budget','MEP','AR&ID','ST'].find(x=>t.includes(x)); return k ? {'Budget':'Yo','MEP':'Stamp','AR&ID':'Yim','ST':'May'}[k] : ''; } // build .167
 const VO_LEGACY_TPL = { 'VO':[ {name:'Take-off ปริมาณ'}, {name:'Pricing'}, {name:'QA'} ], 'VO - General':[ {name:'Estimate'}, {name:'QA'} ] };
 const STEP_TEMPLATES_STORAGE_KEY = 'boq_step_templates_v2'; // build .112: เปลี่ยน key → ค่าที่เคยแก้เองในเบราว์เซอร์ (v1) ไม่ทับชุด Step ใหม่
 function loadStepTemplatesFromStorage(){
@@ -4792,6 +4796,7 @@ async function bootLive(){
             s1.start=pStart; s1.dur=Math.max(pEnd-pStart,1);
             if(!s1.who || s1.who==='-') s1.who=ppl[0]||s1.who;
             s1.coAssignees=ppl.filter(n=>n!==s1.who);
+            { const lastW=ss[ss.length-1].who; if(lastW && lastW!=='-' && lastW!==s1.who) s1.qaWho=lastW; } // คนทำ S2 (QA) เดิม = คนตรวจ
             // ชั่วโมง/ประวัติ คงของ S1 ไว้ (ไม่รวม S2 เข้ามา กันนับซ้ำตอนบันทึกกลับ SharePoint)
             row._voExtra=ss.slice(1).map(x=>({s:x.s, id:(row.itemIds||{})[x.s]})).filter(x=>x.id);
             row.steps=[s1]; row.closed={}; const as1=aSt.length?Math.min(...aSt):undefined; row.astart={};
@@ -4799,7 +4804,9 @@ async function bootLive(){
             if(allClosed) row.closed[1]={end:cEnd, over:cEnd>s1.start+s1.dur};
             row.inprog = allClosed ? 2 : (as1!==undefined ? 1 : 0);
           }
-          if(/^vo/i.test(hintService||'') && row.steps.length===1) row.steps[0].name='Estimate+QA';
+          if(/^vo/i.test(hintService||'') && row.steps.length===1){ const _s1=row.steps[0]; _s1.name='Estimate+QA';
+            // build .167: คนตรวจ (QA) ของทีม = ผู้ร่วมทีมของ Step VO เสมอ → ขึ้นในงานของฉันของคนตรวจ (ถ้าแบ่งรายคนแล้ว saLoadAndAttach จะใช้รายชื่อจากรายคนแทน)
+            const _qa=_s1.qaWho || voQaFor(row); if(_qa && _s1.who!==_qa){ if(!(_s1.coAssignees||[]).includes(_qa)) _s1.coAssignees=[...(_s1.coAssignees||[]), _qa]; _s1.qaWho=_qa; } }
           // แถวหนึ่ง (ทีม) อาจรวม Blank BOQ (S1-S4) กับ Pretender (S5-S8) เข้าด้วยกัน ถ้า commit แยกกันแต่ตกที่
           // Project+Package+SubTeam เดียวกัน — resolveRowServiceLabel เช็คจากเลข Step จริงในแถวนี้เพื่อไม่ให้เห็นแค่
           // Service แรกที่เจอ (บั๊กที่ผู้ใช้เจอ: โครงการที่มีทั้ง Blank BOQ และ Pretender แต่โชว์แค่ Blank BOQ)
@@ -5616,8 +5623,8 @@ function computeManpower(kindFilter){
       const allWhoMP=[st.who,...(st.coAssignees||[])].filter(x=>x&&ALL_TEAM_MEMBERS.has(x));
       if(!allWhoMP.length) return;
       if(row.closed[st.s]) return; // ปิดงานแล้ว ไม่ถือว่าถือครองอยู่แล้ว ไม่นับ
-      const s0 = st.start, e0 = st.start + st.dur;
       allWhoMP.forEach(w=>{
+        const _r=stepRangeFor(st,w), s0=_r.s, e0=_r.e; // build .168
         if(!perPerson[w]) perPerson[w] = {occupiedDays:0, maxEnd:null};
         const p = perPerson[w];
         const overlapStart = Math.max(s0, TODAY_D), overlapEnd = Math.min(e0, TODAY_D+MP_WINDOW_DAYS);
@@ -6375,7 +6382,9 @@ async function saLoadAndAttach(){
   let n=0;
   DATA.forEach(pj=>pj.pkgs.forEach(pk=>pk.rows.forEach(row=>{
     (row.steps||[]).forEach(st=>{ const id=row.itemIds && row.itemIds[st.s]; const ps=id && _saByStep[String(id).split(':')[0]];
-      st.parts = ps ? ps.slice().sort((a,b)=>(a.ps||'').localeCompare(b.ps||'')) : []; if(ps) n++; });
+      st.parts = ps ? ps.slice().sort((a,b)=>(a.ps||'').localeCompare(b.ps||'')) : []; if(ps) n++;
+      // build .167: VO ที่แบ่งรายคนแล้ว → ผู้ร่วมทีม = คนในรายคน (คนตรวจที่ถูกเอาออกจะไม่ถูกเติมกลับ)
+      if(ps && ps.length && isVoRow(row)){ const nm=[...new Set(ps.map(p=>p.who))]; if(!nm.includes(st.who)) st.who=nm[0]; st.coAssignees=nm.filter(x=>x!==st.who); st.qaWho=(ps.find(p=>isQaScope(p.scope))||{}).who||''; } });
   })));
   return n;
 }
@@ -6411,8 +6420,9 @@ function saOpenParts(row, st){
     const as=document.getElementById('mStart')?.value||'', ae=document.getElementById('mDate')?.value||'';
     list=[...new Set([who,...co].filter(n=>n && n!=='-'))].map(n=>({id:'',who:n,scope:'',ps,pe,as,ae:ae,hrs:0,note:''}));
     // build .166: VO 1 Step (Estimate+QA) → ใส่คนตรวจ (QA) ของทีมให้ด้วย ถ้ายังไม่มี
-    if(isVoRow(row) && row.steps.length===1){ const qa={'Budget':'Yo','MEP':'Stamp','AR&ID':'Yim','ST':'May'}[Object.keys({'Budget':1,'MEP':1,'AR&ID':1,'ST':1}).find(k=>(row.team||'').includes(k))];
-      if(qa && !list.some(p=>p.who===qa)) list.push({id:'',who:qa,scope:'ตรวจ (QA)',ps,pe,as:'',ae:'',hrs:0,note:''}); }
+    if(isVoRow(row) && row.steps.length===1){ const qa=voQaFor(row);
+      const qn=st.qaWho||qa;
+      if(qn && qn!==who){ const ex=list.find(p=>p.who===qn); if(ex){ if(!ex.scope) ex.scope='ตรวจ (QA)'; ex.ps=pe; ex.pe=pe; } else list.push({id:'',who:qn,scope:'ตรวจ (QA)',ps:pe,pe,as:'',ae:'',hrs:0,note:''}); } }
   }
   box.innerHTML=''; list.forEach(p=>saAddPart(p));
   _saPlanPrev = { ps: document.getElementById('mPlanStart')?.value||'', pe: document.getElementById('mPlanEnd')?.value||'' };
@@ -6508,6 +6518,7 @@ function saSyncPlan(){
   document.querySelectorAll('#mParts .sa-card').forEach(c=>{
     const a=c.querySelector('[data-k=ps]'), b=c.querySelector('[data-k=pe]'); if(!a||!b) return;
     const oa=a.value, ob=b.value;
+    if(isQaScope(c.querySelector('[data-k=scope]')?.value)){ a.value=pe; b.value=pe; if(a.value!==oa||b.value!==ob) n++; return; } // build .168: คนตรวจ = วันสุดท้าย
     // build .146: แก้วันเริ่มแผน → ทุกคนเริ่มตาม · แก้วันจบแผน → ทุกคนจบตาม (ไม่สนว่าเคยตั้งวันเองไว้หรือไม่)
     if(!a.value || ps!==prev.ps) a.value=ps;
     if(!b.value || pe!==prev.pe) b.value=pe;
@@ -8306,13 +8317,12 @@ function capBusyByPerson(){
     if(row.closed && row.closed[st.s]) return;
     const who=[st.who,...(st.coAssignees||[])].filter(n=>n && ALL_TEAM_MEMBERS.has(n));
     if(!who.length) return;
-    const a=addD(T0,st.start); a.setHours(0,0,0,0);
-    let b=addD(T0,st.start+Math.max(st.dur,1)); b.setHours(0,0,0,0);
-    let overdue=false;
-    if(b<=today){ overdue=true; b=new Date(today.getTime()+DAY); }
     const lbl=`${pj.name} · ${pk.name} · ${row.team} · S${st.s} ${st.name||''}`;
     const post=isPostSvc(row.service);
-    [...new Set(who)].forEach(n=>{ (out[n]=out[n]||[]).push({a:a.getTime(), b:b.getTime(), overdue, lbl:(post?'🤝 ':'')+lbl, post, sEnd:addD(T0,st.start+Math.max(st.dur,1)-1)}); });
+    [...new Set(who)].forEach(n=>{ const r=stepRangeFor(st,n); // build .168
+      const a=addD(T0,r.s); a.setHours(0,0,0,0); let b=addD(T0,r.e); b.setHours(0,0,0,0);
+      let overdue=false; if(b<=today){ overdue=true; b=new Date(today.getTime()+DAY); }
+      (out[n]=out[n]||[]).push({a:a.getTime(), b:b.getTime(), overdue, lbl:(post?'🤝 ':'')+lbl+(r.s!==st.start?' (ตรวจ QA)':''), post, sEnd:addD(T0,r.e-1)}); });
   }))));
   // build .154: นัดเจรจา/อนุมัติ VO = งาน 1 วันของผู้ทำ
   try{ voMeetings().forEach(m=>{ const a=new Date(m.date+'T00:00:00'); const b=new Date(a.getTime()+DAY);
@@ -9866,7 +9876,14 @@ function renderMyWork(){
             if(pClosed && !showDone) return;
             tasks.push({ pi, ki, ri, st:vst, row, pj, pk, closed:pClosed, aOff:pAOff, isPrimary: n===st.who, isCo: n!==st.who, person:n, part:p });
           });
-          const rest = matched.filter(n=>!withPart.includes(n));
+          let rest = matched.filter(n=>!withPart.includes(n));
+          // build .168: คนตรวจ (QA) ของ VO → แถวของตัวเอง แผน = วันสุดท้าย 1 วัน
+          if(st.qaWho && rest.includes(st.qaWho) && st.qaWho!==st.who){
+            const r=stepRangeFor(st, st.qaWho), vst=Object.assign(Object.create(st), { start:r.s, dur:1 });
+            const qc=row.closed[st.s]||null;
+            if(!qc || showDone) tasks.push({ pi, ki, ri, st:vst, row, pj, pk, closed:qc, aOff:row.astart[st.s], isPrimary:false, isCo:true, person:st.qaWho });
+            rest = rest.filter(n=>n!==st.qaWho);
+          }
           if(!rest.length) return;
           const restPrimary = rest.includes(st.who);
           const person   = restPrimary && rest.length===1 ? st.who : rest.join(', ');
