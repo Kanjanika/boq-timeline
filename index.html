@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.165</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.166</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -4780,7 +4780,26 @@ async function bootLive(){
             }
           }
           row.steps.forEach(st=>{ st.name = resolveStepName(st.s, hintService); });
-          if(typeof _voLegacyT!=='undefined' && _voLegacyT) row.steps.forEach(st=>{ if(_voLegacyT[st.s-1]) st.name=_voLegacyT[st.s-1].name; });
+          // build .166: งาน VO เดิม (S1 Estimate + S2 QA …) → รวมเป็นแถบเดียว "Estimate+QA" · คนทำ + คนตรวจอยู่ใน Step เดียวกัน
+          // Step ที่เหลือใน SharePoint (S2…) เก็บไว้ใน row._voExtra แล้วปิด/เปิดตาม S1 อัตโนมัติ (voSyncExtra)
+          if(typeof _voLegacyT!=='undefined' && _voLegacyT && row.steps.length>1){
+            const ss=row.steps.slice().sort((a,b)=>a.s-b.s), s1=ss[0];
+            const pStart=Math.min(...ss.map(x=>x.start)), pEnd=Math.max(...ss.map(x=>x.start+x.dur));
+            const ppl=[]; ss.forEach(x=>[x.who,...(x.coAssignees||[])].forEach(n=>{ if(n && n!=='-' && !ppl.includes(n)) ppl.push(n); }));
+            const allClosed=ss.every(x=>row.closed[x.s]);
+            const cEnd=allClosed ? Math.max(...ss.map(x=>row.closed[x.s].end)) : null;
+            const aSt=ss.map(x=>row.astart[x.s]).filter(v=>v!==undefined);
+            s1.start=pStart; s1.dur=Math.max(pEnd-pStart,1);
+            if(!s1.who || s1.who==='-') s1.who=ppl[0]||s1.who;
+            s1.coAssignees=ppl.filter(n=>n!==s1.who);
+            // ชั่วโมง/ประวัติ คงของ S1 ไว้ (ไม่รวม S2 เข้ามา กันนับซ้ำตอนบันทึกกลับ SharePoint)
+            row._voExtra=ss.slice(1).map(x=>({s:x.s, id:(row.itemIds||{})[x.s]})).filter(x=>x.id);
+            row.steps=[s1]; row.closed={}; const as1=aSt.length?Math.min(...aSt):undefined; row.astart={};
+            if(as1!==undefined) row.astart[1]=as1;
+            if(allClosed) row.closed[1]={end:cEnd, over:cEnd>s1.start+s1.dur};
+            row.inprog = allClosed ? 2 : (as1!==undefined ? 1 : 0);
+          }
+          if(/^vo/i.test(hintService||'') && row.steps.length===1) row.steps[0].name='Estimate+QA';
           // แถวหนึ่ง (ทีม) อาจรวม Blank BOQ (S1-S4) กับ Pretender (S5-S8) เข้าด้วยกัน ถ้า commit แยกกันแต่ตกที่
           // Project+Package+SubTeam เดียวกัน — resolveRowServiceLabel เช็คจากเลข Step จริงในแถวนี้เพื่อไม่ให้เห็นแค่
           // Service แรกที่เจอ (บั๊กที่ผู้ใช้เจอ: โครงการที่มีทั้ง Blank BOQ และ Pretender แต่โชว์แค่ Blank BOQ)
@@ -6391,6 +6410,9 @@ function saOpenParts(row, st){
     const ps=document.getElementById('mPlanStart')?.value||'', pe=document.getElementById('mPlanEnd')?.value||'';
     const as=document.getElementById('mStart')?.value||'', ae=document.getElementById('mDate')?.value||'';
     list=[...new Set([who,...co].filter(n=>n && n!=='-'))].map(n=>({id:'',who:n,scope:'',ps,pe,as,ae:ae,hrs:0,note:''}));
+    // build .166: VO 1 Step (Estimate+QA) → ใส่คนตรวจ (QA) ของทีมให้ด้วย ถ้ายังไม่มี
+    if(isVoRow(row) && row.steps.length===1){ const qa={'Budget':'Yo','MEP':'Stamp','AR&ID':'Yim','ST':'May'}[Object.keys({'Budget':1,'MEP':1,'AR&ID':1,'ST':1}).find(k=>(row.team||'').includes(k))];
+      if(qa && !list.some(p=>p.who===qa)) list.push({id:'',who:qa,scope:'ตรวจ (QA)',ps,pe,as:'',ae:'',hrs:0,note:''}); }
   }
   box.innerHTML=''; list.forEach(p=>saAddPart(p));
   _saPlanPrev = { ps: document.getElementById('mPlanStart')?.value||'', pe: document.getElementById('mPlanEnd')?.value||'' };
@@ -6887,6 +6909,7 @@ async function saveOnly(){
   const _pj=DATA[cur.pi], _pk=DATA[cur.pi].pkgs[cur.ki];
   await syncStepToGraph(row, stepNum, _pj, _pk);
   await saSaveParts(row, stepNum, _saParts, _pj);
+  await voSyncExtra(row, stepNum);
 }
 async function saveClose(){
   if(!cur)return;
@@ -6922,6 +6945,15 @@ async function saveClose(){
   const _pj=DATA[cur.pi], _pk=DATA[cur.pi].pkgs[cur.ki];
   await syncStepToGraph(row, stepNum, _pj, _pk);
   await saSaveParts(row, stepNum, _saParts, _pj);
+  await voSyncExtra(row, stepNum);
+}
+// build .166: VO เดิมที่รวม S2… เข้ากับ S1 → ปิด/เปิด Step ที่เหลือใน SharePoint ตาม S1
+async function voSyncExtra(row, stepNum){
+  if(!LIVE_MODE || stepNum!==1 || !row || !row._voExtra || !row._voExtra.length) return;
+  const c=row.closed[1], as=row.astart[1];
+  const fields={ ActualEnd: c ? toISO(addD(T0,c.end)) : null };
+  if(c && as!==undefined) fields.ActualStart=toISO(addD(T0,as));
+  for(const x of row._voExtra){ try{ await graphFetch(`/sites/${SITE_ID}/lists/${STEP_LIST}/items/${x.id}`,{method:'PATCH',body:JSON.stringify({fields})}); }catch(e){ console.warn('[VO extra sync] S'+x.s,e); } }
 }
 // build 2026-09-11.9: ยกเลิกการปิด Step — ล้าง ActualEnd ใน memory + patch SharePoint
 async function reopenStep(){
@@ -6944,6 +6976,7 @@ async function reopenStep(){
       await graphFetch(`/sites/${SITE_ID}/lists/${STEP_LIST}/items/${row.itemIds[stepNum]}`,
         // build 2026-09-23.15: ลบ IsOver ออกจาก PATCH — SharePoint ประกาศว่า field นี้ read-only (calculated)
         {method:'PATCH', body:JSON.stringify({fields:{ActualEnd:null}})});
+      await voSyncExtra(row, stepNum);
       toastMsg('🔓 ยกเลิกการปิด Step · sync SharePoint สำเร็จ');
     }catch(e){ console.error('reopenStep sync failed',e); toastMsg('⚠️ Sync SharePoint ไม่สำเร็จ: '+e.message); }
   }
