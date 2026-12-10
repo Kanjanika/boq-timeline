@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-02.168</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-10.169</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -5991,7 +5991,7 @@ function voState(list){
   // build .151: Stage = Close → จบที่ Review (ไม่ต้องเจรจา/อนุมัติ)
   const cl = list.find(v=>v.stage==='Close');
   if(cl){ const oth=list.filter(v=>v!==cl); const ds=oth.flatMap(v=>[v.ad,v.pd]).filter(Boolean).sort();
-    return { last:cl, done:true, closed:true, lbl: oth.length ? '✅ จบงาน VO' : '☑️ จบที่ Estimate+QA', first:ds[0]||'', lastDate:cl.ad||ds[ds.length-1]||'', count:oth.length }; }
+    return { last:cl, done:true, closed:true, lbl: oth.length ? '✅ จบงาน Estimate VO' : '☑️ จบที่ Estimate+QA', first:ds[0]||'', lastDate:cl.ad||ds[ds.length-1]||'', count:oth.length }; }
   const ap = list.filter(v=>v.stage==='Approve'), ng = list.filter(v=>v.stage==='Negotiate');
   const last = (ap.length?ap:ng)[(ap.length?ap:ng).length-1];
   const done = !!(last.stage==='Approve' && /^ผ่าน/.test(last.result));
