@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-10.169</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-11.171</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -6113,7 +6113,7 @@ function voPeople(task){
   task=String(task);
   const f=((BOOT_CACHE&&BOOT_CACHE.workplanItems)||[]).find(it=>String(it.id).split(':')[0]===task)?.fields||{};
   let names=String(typeof extractWpAssignee==='function'?extractWpAssignee(f)||'':'').split(',').map(x=>x.trim().replace(/^COS_/i,'')).filter(Boolean);
-  names=names.map(n=>{ if(ALL_TEAM_MEMBERS.has(n)) return n; const m=[...ALL_TEAM_MEMBERS].find(x=>x.toLowerCase()===n.toLowerCase()); return m||null; }).filter(Boolean);
+  names=names.map(n=>{ if(ALL_TEAM_MEMBERS.has(n)) return n; const m=[...ALL_TEAM_MEMBERS.keys()].find(x=>x.toLowerCase()===n.toLowerCase()); return m||null; }).filter(Boolean);
   if(!names.length) DATA.forEach(pj=>pj.pkgs.forEach(pk=>pk.rows.forEach(r=>{ if(r.parentTaskId===task) r.steps.forEach(st=>[st.who,...(st.coAssignees||[])].forEach(n=>{ if(n && ALL_TEAM_MEMBERS.has(n)) names.push(n); })); })));
   return [...new Set(names)];
 }
@@ -6370,7 +6370,8 @@ async function saResolveList(){
   return SA_LIST;
 }
 const saDay = v => { if(!v) return ''; const d=new Date(v); return isNaN(d)?'':localISO(d); };
-function saFromItem(it){ const f=it.fields||{}; return { id:String(it.id), stepId:String(f.StepItemId||''), who:String(f.Person||'').trim(), scope:f.Scope||'',
+const saCleanName = v => String(v||'').replace(/,\s*\[object Set\]/g,'').trim(); // build .170
+function saFromItem(it){ const f=it.fields||{}; return { id:String(it.id), stepId:String(f.StepItemId||''), who:saCleanName(f.Person), _dirty:/\[object Set\]/.test(String(f.Person||'')), scope:f.Scope||'',
   ps:saDay(f.PlanStart), pe:saDay(f.PlanEnd), as:saDay(f.ActualStart), ae:saDay(f.ActualEnd), hrs:Number(f.Hours)||0, note:f.Note||'' }; }
 async function saLoadAndAttach(){
   if(!LIVE_MODE) return 0;
@@ -6378,7 +6379,10 @@ async function saLoadAndAttach(){
   let items=[];
   try{ items = await graphFetchAllItems(`/sites/${SITE_ID}/lists/${SA_LIST}/items?$expand=fields&$top=500`); }catch(e){ console.warn('[SA] load',e); return 0; }
   _saByStep = {};
-  items.map(saFromItem).filter(p=>p.stepId && p.who).forEach(p=>(_saByStep[p.stepId]=_saByStep[p.stepId]||[]).push(p));
+  const _all=items.map(saFromItem);
+  _all.filter(p=>p.stepId && p.who).forEach(p=>(_saByStep[p.stepId]=_saByStep[p.stepId]||[]).push(p));
+  // build .170: แก้ชื่อที่ถูกบันทึกเป็น "ชื่อ,[object Set]" ใน SharePoint ให้เป็นชื่อปกติ (ทำเงียบๆ ครั้งเดียว)
+  _all.filter(p=>p._dirty && p.who).forEach(p=>{ graphFetch(`/sites/${SITE_ID}/lists/${SA_LIST}/items/${p.id}/fields`,{method:'PATCH',body:JSON.stringify({Person:p.who})}).catch(e=>console.warn('[SA] fix name',e)); });
   let n=0;
   DATA.forEach(pj=>pj.pkgs.forEach(pk=>pk.rows.forEach(row=>{
     (row.steps||[]).forEach(st=>{ const id=row.itemIds && row.itemIds[st.s]; const ps=id && _saByStep[String(id).split(':')[0]];
@@ -6406,7 +6410,7 @@ function saStrips(st, person, pct, ref){
 let _saEdit = null; // {stepId, orig:[parts]}
 function saPeopleOptions(row){
   const pool = POOLS[row.pool] || [];
-  return [...new Set([...pool, ...(typeof ALL_TEAM_MEMBERS!=='undefined' ? [...ALL_TEAM_MEMBERS] : [])])];
+  return [...new Set([...pool, ...(typeof ALL_TEAM_MEMBERS!=='undefined' ? [...ALL_TEAM_MEMBERS.keys()] : [])])]; // build .170: ใช้ .keys() — เดิมได้ [ชื่อ, Set] กลายเป็น "ชื่อ,[object Set]"
 }
 function saOpenParts(row, st){
   const box=document.getElementById('mParts'), hint=document.getElementById('mPartsHint'), modal=document.getElementById('mStepModal');
@@ -6534,7 +6538,7 @@ function saCollectParts(){
   const typed={}; document.querySelectorAll('#mHrsList input[data-name]').forEach(i=>{ if(Number(i.value)>0) typed[i.dataset.name]=Number(i.value); });
   const arr = [...document.querySelectorAll('#mParts .sa-card')].map(c=>{
     const g=k=>c.querySelector(`[data-k=${k}]`)?.value||'';
-    return { id:c.dataset.id||'', who:g('who').trim(), scope:g('scope').trim(), ps:g('ps'), pe:g('pe'), as:g('as'), ae:g('ae'), hrs:Number(c.dataset.hrs)||0, note:'' };
+    return { id:c.dataset.id||'', who:saCleanName(g('who')), scope:g('scope').trim(), ps:g('ps'), pe:g('pe'), as:g('as'), ae:g('ae'), hrs:Number(c.dataset.hrs)||0, note:'' };
   }).filter(p=>p.who);
   arr.forEach(p=>{ if(p.ps && p.pe && p.pe<p.ps) p.pe=p.ps; if(p.as && p.ae && p.ae<p.as) p.ae=p.as; }); // กันวันจบก่อนวันเริ่ม
   arr.typed = typed; return arr;
@@ -6605,7 +6609,7 @@ function hrsByPerson(notes){
   const m={};
   (notes||'').split('\n').forEach(l=>{
     const br=l.match(/·\s*([\d.]+)\s*ชม\.\s*\(([^)]*)\)/);
-    if(br){ br[2].split(',').forEach(p=>{ const x=p.trim().match(/^(.+?)\s+([\d.]+)$/); if(x) m[x[1]]=(m[x[1]]||0)+Number(x[2]); }); return; }
+    if(br){ saCleanName(br[2]).split(',').forEach(p=>{ const x=p.trim().match(/^(.+?)\s+([\d.]+)$/); if(x){ const k=saCleanName(x[1]); m[k]=(m[k]||0)+Number(x[2]); } }); return; }
     const one=l.match(/^\[[^\]]+\]\s*[^:]+:\s*([^·]+?)\s*·\s*([\d.]+)\s*ชม\./); // รายการเก่า: ถ้ามีคนเดียวนับให้คนนั้น
     if(one){ const ns=one[1].split('+').map(x=>x.trim()).filter(Boolean); if(ns.length===1) m[ns[0]]=(m[ns[0]]||0)+Number(one[2]); }
   });
@@ -6675,7 +6679,15 @@ function renderMEPAssignDropdowns(){
   const rows = checkedMEP.map(st=>{
     const mepPool = POOLS[subToPool(st)] || [];
     const suggested = prev[st] || ws[st] || (mepPool[0]||'');
-    const opts = mepPool.map(n=>`<option value="${n}" ${n===suggested?'selected':''}>${n}</option>`).join('');
+    // build .171: ใช้คนข้ามทีมได้ — คนในทีมขึ้นก่อน ตามด้วย "ยืมคนจากทีมอื่น" (บอกทีมเดิม + วันที่ว่าง)
+    const _mp = (typeof computeManpower==='function') ? computeManpower() : {};
+    const _free = n => { const e=_mp[n]&&_mp[n].maxEnd!=null?_mp[n].maxEnd:null; return e!=null && e>TODAY_D ? 'ว่าง '+fmt(addD(T0,e)) : 'ว่างตอนนี้'; };
+    const _others = [...ALL_TEAM_MEMBERS.keys()].filter(n=>!mepPool.includes(n)).sort();
+    const _tm = n => [...new Set([...(ALL_TEAM_MEMBERS.get(n)||[])].map(k=>POOL_LABEL[k]||k))].join('/');
+    const opt = (n,lbl) => `<option value="${n}" ${n===suggested?'selected':''}>${lbl}</option>`;
+    const opts = `<optgroup label="ทีม ${st}">${mepPool.map(n=>opt(n, `${n} · ${_free(n)}`)).join('')}</optgroup>`
+      + (_others.length ? `<optgroup label="ยืมคนจากทีมอื่น">${_others.map(n=>opt(n, `${n} (${_tm(n)}) · ${_free(n)}`)).join('')}</optgroup>` : '')
+      + ((suggested && !mepPool.includes(suggested) && !_others.includes(suggested)) ? opt(suggested, suggested) : '');
     return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
       <span style="min-width:52px;font-size:13px;font-weight:600;color:var(--primary)">${st}</span>
       <select id="${assignSelId(st)}" onchange="_refreshAIWhoText()" style="font-size:13px;padding:3px 8px;border:1px solid var(--border);border-radius:5px">${opts}</select>
