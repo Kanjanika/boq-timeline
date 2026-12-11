@@ -369,7 +369,7 @@ tr.pick:hover td{background:var(--bg)}
 <body>
 
 <div class="top">
-  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-11.171</small></div>
+  <div class="brand">📐 BOQ Timeline<small>COST PLAN · BOQ TEAM · build 2026-12-11.172</small></div>
   <div class="tabs">
     <div class="tab on" data-p="pgTimeline">🗓️ Timeline</div>
     <div class="tab" data-p="pgCommit">🚦 Commit Check</div>
@@ -1380,6 +1380,12 @@ let STEP_TEMPLATES = JSON.parse(JSON.stringify(DEFAULT_STEP_TEMPLATES));
 // build .165: ชุด Step VO เดิม — ใช้กับงาน VO ที่ Commit ไว้ก่อน (มี S2/S3 อยู่แล้ว) ไม่ให้ Step หาย
 // build .168: คนตรวจ (QA) ของ Step VO นับภาระงานแค่วันสุดท้ายของแผน (วันส่ง) ไม่ใช่ทั้งช่วง Estimate
 function stepRangeFor(st, name){ const e=st.start+Math.max(st.dur,1); return (st.qaWho && name===st.qaWho && st.who!==name) ? {s:e-1, e} : {s:st.start, e}; }
+// build .172: ช่วงงานของคนหนึ่งใน Step — แบ่งรายคนแล้วใช้ของคนนั้น (ปิดงานส่วนตัวแล้ว = ไม่นับ) ให้ตรงกับหน้างานของฉัน
+function personRange(st, name){
+  const p = st.parts && st.parts.find(x=>x.who===name);
+  if(p){ if(p.ae) return null; if(p.ps && p.pe){ const a=saOff(p.ps), b=saOff(p.pe); if(b>=a) return {s:a, e:b+1}; } }
+  return stepRangeFor(st, name);
+}
 const isQaScope = sc => /QA|ตรวจ/i.test(String(sc||''));
 function voQaFor(row){ const t=String(row&&row.team||''); const k=['Budget','MEP','AR&ID','ST'].find(x=>t.includes(x)); return k ? {'Budget':'Yo','MEP':'Stamp','AR&ID':'Yim','ST':'May'}[k] : ''; } // build .167
 const VO_LEGACY_TPL = { 'VO':[ {name:'Take-off ปริมาณ'}, {name:'Pricing'}, {name:'QA'} ], 'VO - General':[ {name:'Estimate'}, {name:'QA'} ] };
@@ -5624,7 +5630,7 @@ function computeManpower(kindFilter){
       if(!allWhoMP.length) return;
       if(row.closed[st.s]) return; // ปิดงานแล้ว ไม่ถือว่าถือครองอยู่แล้ว ไม่นับ
       allWhoMP.forEach(w=>{
-        const _r=stepRangeFor(st,w), s0=_r.s, e0=_r.e; // build .168
+        const _r=personRange(st,w); if(!_r) return; const s0=_r.s, e0=_r.e; // build .168/.172
         if(!perPerson[w]) perPerson[w] = {occupiedDays:0, maxEnd:null};
         const p = perPerson[w];
         const overlapStart = Math.max(s0, TODAY_D), overlapEnd = Math.min(e0, TODAY_D+MP_WINDOW_DAYS);
@@ -8331,7 +8337,7 @@ function capBusyByPerson(){
     if(!who.length) return;
     const lbl=`${pj.name} · ${pk.name} · ${row.team} · S${st.s} ${st.name||''}`;
     const post=isPostSvc(row.service);
-    [...new Set(who)].forEach(n=>{ const r=stepRangeFor(st,n); // build .168
+    [...new Set(who)].forEach(n=>{ const r=personRange(st,n); if(!r) return; // build .168/.172
       const a=addD(T0,r.s); a.setHours(0,0,0,0); let b=addD(T0,r.e); b.setHours(0,0,0,0);
       let overdue=false; if(b<=today){ overdue=true; b=new Date(today.getTime()+DAY); }
       (out[n]=out[n]||[]).push({a:a.getTime(), b:b.getTime(), overdue, lbl:(post?'🤝 ':'')+lbl+(r.s!==st.start?' (ตรวจ QA)':''), post, sEnd:addD(T0,r.e-1)}); });
